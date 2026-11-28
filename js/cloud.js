@@ -11,12 +11,18 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 let fb = null;      // módulos del SDK
 let app = null, auth = null, db = null;
 let member = null;  // { email, name, role } o null
+let ready = null;   // promesa de initCloud, para que el botón no se adelante a la carga del SDK
 
 export const isReady = () => !!db;
 export const currentMember = () => member;
 export const isAdmin = () => member?.role === 'admin';
 
-export async function initCloud(config, onChange) {
+export function initCloud(config, onChange) {
+  ready = start(config, onChange);
+  return ready;
+}
+
+async function start(config, onChange) {
   if (!config?.apiKey || !config?.projectId) return false;
   if (!fb) {
     const [a, au, fs] = await Promise.all([
@@ -35,7 +41,12 @@ export async function initCloud(config, onChange) {
         const snap = await fb.getDoc(fb.doc(db, 'members', u.email.toLowerCase()));
         if (snap.exists()) member = { email: u.email.toLowerCase(), name: snap.data().name || u.displayName || u.email, role: snap.data().role || 'seller' };
         else error = 'notMember';
-      } catch (e) { error = 'notMember'; console.warn(e); }
+      } catch (e) {
+        // Con las reglas publicadas, alguien que no está en members recibe permission-denied.
+        // Cualquier otro código (base de datos inexistente, sin conexión…) es un problema de la nube.
+        console.warn(e);
+        error = e?.code === 'permission-denied' ? 'notMember' : e;
+      }
     }
     onChange({ user: u ? { email: u.email, name: u.displayName } : null, member, error });
   });
@@ -43,7 +54,21 @@ export async function initCloud(config, onChange) {
 }
 
 export async function signIn() {
-  await fb.signInWithPopup(auth, new fb.GoogleAuthProvider());
+  if (ready) await ready;
+  if (!auth) throw Object.assign(new Error('Firebase no está configurado'), { code: 'not-configured' });
+  const provider = new fb.GoogleAuthProvider();
+  try {
+    await fb.signInWithPopup(auth, provider);
+  } catch (e) {
+    // El usuario cerró la ventana: no es un error.
+    if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e?.code)) return;
+    // El navegador bloqueó la ventana emergente: se entra redirigiendo la página.
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'].includes(e?.code)) {
+      await fb.signInWithRedirect(auth, provider);
+      return;
+    }
+    throw e;
+  }
 }
 export async function signOutCloud() { await fb.signOut(auth); }
 
@@ -97,4 +122,16 @@ export async function setStatus(number, status, { finalPrice = null, poDate = nu
   };
   if (notes != null) patch.notes = notes;
   await fb.updateDoc(fb.doc(db, 'quotes', number), patch);
+}
+
+/**
+ * Código corto de un error de Firebase (auth/unauthorized-domain, permission-denied…) para
+ * mostrarlo en pantalla. Firestore pone "Database '(default)' not found" en el mensaje.
+ */
+export function errorCode(e) {
+  if (!e) return 'unknown';
+  if (/database.*(not found|does not exist)/i.test(e.message || '')) return 'no-database';
+  if (e.code) return String(e.code);
+  if (/import|module|fetch/i.test(e.message || '')) return 'sdk-load';
+  return e.name || 'unknown';
 }

@@ -163,6 +163,19 @@ export const STRINGS = {
     histEmpty: 'No hay cotizaciones en este mes.',
     notMember: '{email} no está en el equipo. Pide a un admin que te agregue.',
     cloudError: 'No se pudo conectar con la nube.',
+    'ce_auth/unauthorized-domain': 'Agrega este dominio en Firebase → Authentication → Configuración → Dominios autorizados.',
+    'ce_auth/operation-not-allowed': 'Activa Google en Firebase → Authentication → Método de acceso.',
+    'ce_auth/configuration-not-found': 'Activa Authentication y el proveedor Google en Firebase.',
+    'ce_auth/invalid-api-key': 'La apiKey de config.json no es correcta.',
+    'ce_auth/network-request-failed': 'Sin conexión, o el navegador bloquea las cookies de terceros.',
+    'ce_auth/web-storage-unsupported': 'El navegador bloquea el almacenamiento (modo privado o cookies de terceros).',
+    'ce_auth/internal-error': 'Prueba en Chrome sin modo incógnito y con cookies de terceros permitidas.',
+    'ce_permission-denied': 'Las reglas no te dejan: publica firestore.rules y revisa tu documento en members.',
+    'ce_failed-precondition': 'Falta un índice o la base de datos no es la (default) de edición Standard.',
+    'ce_unavailable': 'Firestore no responde: revisa que la base (default) exista y tu conexión.',
+    'ce_no-database': 'No existe la base de datos (default) en Firestore.',
+    'ce_sdk-load': 'No se pudo descargar Firebase (gstatic.com). Revisa la conexión o un bloqueador.',
+    'ce_not-configured': 'Falta la configuración de Firebase (Administración → Nube o config.json).',
     savedAs: 'Guardada en el historial como #{no}',
     saveError: 'No se pudo guardar en el historial.',
     numberChanged: 'El número cambió a #{no} (ya existía). Copia de nuevo la cotización.',
@@ -474,6 +487,19 @@ export const STRINGS = {
     histEmpty: 'No quotes this month.',
     notMember: '{email} is not on the team. Ask an admin to add you.',
     cloudError: 'Could not connect to the cloud.',
+    'ce_auth/unauthorized-domain': 'Add this domain in Firebase → Authentication → Settings → Authorized domains.',
+    'ce_auth/operation-not-allowed': 'Enable Google in Firebase → Authentication → Sign-in method.',
+    'ce_auth/configuration-not-found': 'Enable Authentication and the Google provider in Firebase.',
+    'ce_auth/invalid-api-key': 'The apiKey in config.json is wrong.',
+    'ce_auth/network-request-failed': 'Offline, or the browser blocks third-party cookies.',
+    'ce_auth/web-storage-unsupported': 'The browser blocks storage (private mode or third-party cookies).',
+    'ce_auth/internal-error': 'Try Chrome outside incognito with third-party cookies allowed.',
+    'ce_permission-denied': 'The rules deny access: publish firestore.rules and check your members document.',
+    'ce_failed-precondition': 'An index is missing, or the database is not the Standard (default) one.',
+    'ce_unavailable': 'Firestore is not responding: check the (default) database exists and your connection.',
+    'ce_no-database': 'There is no (default) Firestore database.',
+    'ce_sdk-load': 'Could not download Firebase (gstatic.com). Check the connection or an ad blocker.',
+    'ce_not-configured': 'Firebase config is missing (Admin → Cloud or config.json).',
     savedAs: 'Saved to history as #{no}',
     saveError: 'Could not save to history.',
     numberChanged: 'Number changed to #{no} (it already existed). Copy the quote again.',
@@ -637,6 +663,7 @@ export function setLang(lang) {
   current = lang;
   try { localStorage.setItem(LANG_KEY, lang); } catch { /* nada */ }
 }
+export const hasKey = (key) => key in STRINGS[current] || key in STRINGS.es;
 export function t(key, vars = {}) {
   let s = STRINGS[current][key] ?? STRINGS.es[key] ?? key;
   for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);

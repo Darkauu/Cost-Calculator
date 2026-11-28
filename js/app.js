@@ -1,5 +1,5 @@
 import { loadConfig, saveLocalConfig, clearLocalConfig, mergeConfig, DEFAULT_CONFIG } from './config.js';
-import { t, getLang, setLang, applyI18n } from './i18n.js';
+import { t, hasKey, getLang, setLang, applyI18n } from './i18n.js';
 import { analyzeMesh, estimatePrint, fitsBed } from './geometry.js';
 import { computeOrder, machineRatePerHour, selectPrinter, hmsToHours } from './pricing.js';
 import { parseFile } from './parsers.js';
@@ -36,12 +36,20 @@ function duration(h) {
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function toast(msg) {
+function toast(msg, ms = 1800) {
   const el = $('toast');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => el.classList.remove('show'), 1800);
+  toast.timer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// Muestra por qué falló la nube, con el código de Firebase, para poder corregirlo en la consola.
+function cloudFail(e, key = 'cloudError') {
+  console.error(e);
+  const code = cloud.errorCode(e);
+  const hint = hasKey(`ce_${code}`) ? t(`ce_${code}`) : '';
+  toast(`${t(key)} [${code}]${hint ? ` ${hint}` : ''}`, 9000);
 }
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
@@ -632,9 +640,10 @@ function setupCloud() {
     show('historyBtn', !!member);
     $('saveBtn').classList.toggle('hidden', !member);
     $('userName').textContent = member ? member.name : (user?.email || '');
-    if (error === 'notMember') toast(t('notMember', { email: user.email }));
-  }).catch((e) => { console.error(e); toast(t('cloudError')); });
-  $('loginBtn').addEventListener('click', () => cloud.signIn().catch((e) => { console.error(e); toast(t('cloudError')); }));
+    if (error === 'notMember') toast(t('notMember', { email: user.email }), 9000);
+    else if (error) cloudFail(error);
+  }).catch((e) => cloudFail(e));
+  $('loginBtn').addEventListener('click', () => cloud.signIn().catch((e) => cloudFail(e)));
   $('logoutBtn').addEventListener('click', () => cloud.signOutCloud());
 }
 
@@ -657,8 +666,7 @@ async function saveCurrent({ silent = false } = {}) {
     if (!silent) toast(t('savedAs', { no: saved }));
     return saved;
   } catch (e) {
-    console.error(e);
-    toast(t('saveError'));
+    cloudFail(e, 'saveError');
     return null;
   }
 }
@@ -710,7 +718,7 @@ function renderHistory() {
 async function loadHistory() {
   $('histBody').innerHTML = `<tr><td colspan="7" class="muted">${t('loading')}</td></tr>`;
   try { state.hist = await cloud.listQuotes($('histMonth').value || monthKey()); } catch (e) {
-    console.error(e); toast(t('cloudError')); state.hist = { rows: [], privs: null };
+    cloudFail(e); state.hist = { rows: [], privs: null };
   }
   renderHistory();
 }
