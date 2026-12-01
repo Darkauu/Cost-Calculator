@@ -197,7 +197,7 @@ function renderModels() {
         <span class="model-name">${esc(itemName(it, i))}</span><span class="muted small">${esc(meta)}</span>
       </button>
       <span class="model-sub ${k < 0 ? 'muted' : ''}">${sub}</span>
-      ${state.items.length > 1 ? `<button type="button" class="del" data-rm="${i}" aria-label="${esc(t('removeModel'))}" title="${esc(t('removeModel'))}">✕</button>` : ''}
+      ${state.items.length > 1 || it.fileName || state.entries.length ? `<button type="button" class="del" data-rm="${i}" aria-label="${esc(t('removeModel'))}" title="${esc(t('removeModel'))}">✕</button>` : ''}
     </li>`;
   }).join('');
   $('modelsHint').hidden = state.items.length > 1;
@@ -223,9 +223,10 @@ function addItem() {
 }
 
 function removeItem(i) {
-  if (state.items.length < 2) return;
   saveForm();
-  state.items.splice(i, 1);
+  // Si es el único modelo, se reemplaza por uno vacío (se quita el archivo y los datos).
+  if (state.items.length < 2) state.items = [newItem(cur())];
+  else state.items.splice(i, 1);
   if (state.active > i || state.active >= state.items.length) state.active--;
   state.active = Math.max(0, state.active);
   loadForm(cur());
@@ -721,7 +722,11 @@ function renderHistory() {
   $('histEmpty').hidden = list.length > 0;
   $('histBody').innerHTML = list.map((r) => {
     let act;
-    if (state.editing === r.number) {
+    if (state.deleting === r.number) {
+      act = `<span class="muted small">${t('h_confirmDelete')}</span>
+        <button type="button" class="btn small danger" data-act="delete" data-no="${r.number}">${t('act_delete')}</button>
+        <button type="button" class="btn small" data-act="cancel">✕</button>`;
+    } else if (state.editing === r.number) {
       const def = r.prices.negotiated ?? r.prices.recommended;
       act = `<span class="po-edit"><input type="number" step="0.5" min="0" value="${def}" data-final aria-label="${esc(t('h_final'))}">
         <input type="date" value="${new Date().toISOString().slice(0, 10)}" data-podate aria-label="${esc(t('h_poDate'))}">
@@ -732,6 +737,9 @@ function renderHistory() {
         <button type="button" class="btn small ghost" data-act="lost" data-no="${r.number}">${t('act_lost')}</button>`;
     } else {
       act = `<button type="button" class="btn small ghost" data-act="reopen" data-no="${r.number}">${t('act_reopen')}</button>`;
+    }
+    if (cloud.isAdmin() && state.deleting !== r.number && state.editing !== r.number) {
+      act += `<button type="button" class="btn small ghost del-q" data-act="askDelete" data-no="${r.number}" title="${esc(t('act_delete'))}" aria-label="${esc(t('act_delete'))}">🗑</button>`;
     }
     const items = r.items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
     return `<tr>
@@ -769,8 +777,21 @@ function setupHistory() {
     if (!b) return;
     const act = b.dataset.act;
     const row = state.hist.rows.find((r) => r.number === b.dataset.no);
-    if (act === 'po') { state.editing = row.number; renderHistory(); return; }
-    if (act === 'cancel') { state.editing = null; renderHistory(); return; }
+    if (act === 'po') { state.editing = row.number; state.deleting = null; renderHistory(); return; }
+    if (act === 'cancel') { state.editing = null; state.deleting = null; renderHistory(); return; }
+    if (act === 'askDelete') { state.deleting = row.number; state.editing = null; renderHistory(); return; }
+    if (act === 'delete') {
+      try {
+        await cloud.deleteQuote(row.number);
+        state.hist.rows = state.hist.rows.filter((r) => r.number !== row.number);
+        if (state.hist.privs) delete state.hist.privs[row.number];
+        if (state.savedNo === row.number) state.savedNo = null;
+        state.deleting = null;
+        renderHistory();
+        toast(t('deleted', { no: row.number }));
+      } catch (err) { cloudFail(err, 'deleteError'); }
+      return;
+    }
     let patch;
     if (act === 'confirm') {
       const tr = b.closest('tr');
@@ -1171,13 +1192,16 @@ async function init() {
     if (b) { state.splitTier = b.dataset.tier; renderSplit(); }
   });
   $('copyBtn').addEventListener('click', async () => {
+    // Copiar e imprimir no guardan: solo el botón "Guardar en historial" guarda.
     try { await navigator.clipboard.writeText(quoteText()); toast(t('copied')); } catch { toast(quoteText()); }
-    const no = state.quoteNo;
-    const saved = await saveCurrent({ silent: true });
-    if (saved && saved !== no) toast(t('numberChanged', { no: saved }));
   });
-  $('printBtn').addEventListener('click', async () => { await saveCurrent({ silent: true }); buildPrintSheet(); window.print(); });
-  $('saveBtn').addEventListener('click', () => saveCurrent());
+  $('printBtn').addEventListener('click', () => { buildPrintSheet(); window.print(); });
+  $('saveBtn').addEventListener('click', async () => {
+    const no = state.quoteNo;
+    const saved = await saveCurrent();
+    // Si el número ya existía en la nube, se guardó con otro: lo que se copió o imprimió antes lleva el viejo.
+    if (saved && no && saved !== no) toast(t('numberChanged', { no: saved }), 6000);
+  });
   setupHistory();
   setupCloud();
   // El título de la pestaña es el nombre sugerido del PDF; se restaura al terminar.

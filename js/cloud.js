@@ -111,6 +111,14 @@ export async function listQuotes(month) {
   return { rows, privs };
 }
 
+// Borra una cotización y sus costos (solo admin; las reglas lo exigen).
+export async function deleteQuote(number) {
+  const batch = fb.writeBatch(db);
+  batch.delete(fb.doc(db, 'quotes', number, 'private', 'costs'));
+  batch.delete(fb.doc(db, 'quotes', number));
+  await batch.commit();
+}
+
 // Cambia el estado de una cotización: 'po' (con precio final y fecha), 'lost' o 'quoted'.
 export async function setStatus(number, status, { finalPrice = null, poDate = null, notes } = {}) {
   const patch = {

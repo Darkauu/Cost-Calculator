@@ -338,6 +338,8 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
 .hist-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hist-act { white-space: nowrap; text-align: right; }
 .hist-act .btn + .btn { margin-left: 4px; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.hist-act .del-q { padding-inline: 8px; }
 .po-edit { display: inline-flex; gap: 4px; align-items: center; }
 .po-edit input[type=number] { width: 84px; }
 .po-edit input[type=date] { width: 140px; }
