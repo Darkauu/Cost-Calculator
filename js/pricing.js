@@ -5,9 +5,18 @@ export function roundUp(value, step) {
   return Math.ceil(value / step - 1e-9) * step;
 }
 
-export function machineRatePerHour(cfg, printer = cfg.printer) {
+// Consumo imprimiendo (kW): el del material en esa impresora si está en la tabla de materiales
+// (powerKw para la principal, powerKw2 para la segunda); si no, el promedio de la impresora.
+// Se suma el AMS cuando la impresora lo tiene.
+export function powerKw(cfg, printer = cfg.printer, material = null) {
+  const key = printer === cfg.printer2 ? 'powerKw2' : 'powerKw';
+  const kw = material?.[key] > 0 ? material[key] : printer.powerKw;
+  return (kw || 0) + (printer.amsKw || 0);
+}
+
+export function machineRatePerHour(cfg, printer = cfg.printer, material = null) {
   const p = printer;
-  return p.priceUsd / p.lifeHours + p.powerKw * cfg.electricityPerKwh + p.maintenancePerHour;
+  return p.priceUsd / p.lifeHours + powerKw(cfg, p, material) * cfg.electricityPerKwh + p.maintenancePerHour;
 }
 
 // Impresora elegida: 'printer2' (H2C) si está activa; si no, la principal.
@@ -83,7 +92,7 @@ export function computeQuote(job, cfg) {
   const totalHours = prepHours + hoursUnit * qty;
 
   const hoursBase = Math.max(1, cfg.sellableHoursPerMonth);
-  const rate = machineRatePerHour(cfg, printer);
+  const rate = machineRatePerHour(cfg, printer, material);
   const overheadRate = (cfg.fixedCostsMonthly || 0) / hoursBase;
   const goalRate = cfg.monthlyProfitGoal / hoursBase;
   const targetMargin = cfg.marginByComplexity[idx];

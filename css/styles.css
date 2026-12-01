@@ -345,3 +345,18 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
 .pill.st-po { background: var(--accent-soft); color: var(--accent); }
 .pill.st-lost { background: transparent; color: var(--bad); border: 1px solid currentColor; }
 #cloudCfg { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; font-size: .8rem; }
+
+/* El panel de Administración mantiene siempre el mismo tamaño: el menú queda fijo y solo
+   la sección elegida hace scroll por dentro. */
+#adminDialog[open] { display: flex; flex-direction: column; width: min(860px, calc(100vw - 32px)); height: min(720px, calc(100vh - 32px)); max-height: none; overflow: hidden; }
+#adminForm { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#adminFields { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#adminFields .admin-layout { flex: 1; min-height: 0; }
+#adminFields .admin-nav { overflow-y: auto; max-height: 100%; position: static; }
+#adminFields .admin-panels { overflow-y: auto; min-height: 0; padding-right: 4px; }
+#adminDialog .actions.sticky { position: static; margin: 0; padding-bottom: 0; }
+@media (max-width: 640px) {
+  #adminFields .admin-layout { display: flex; flex-direction: column; }
+  #adminFields .admin-nav { flex: none; max-height: none; overflow-y: hidden; }
+  #adminFields .admin-panels { flex: 1; }
+}

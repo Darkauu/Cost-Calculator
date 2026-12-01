@@ -85,16 +85,17 @@ Con el panel desbloqueado se ve además el detalle de tarifas (costo por hora, m
 | Parámetro | Valor | Fuente |
 |---|---|---|
 | Electricidad | $0.25/kWh | dato del negocio |
-| PLA | $20/kg | dato del negocio |
+| Filamentos (puestos en Panamá, por aire) | PLA $29.13 · PETG $28.06 · ABS $30.20 · ASA $45.18 · TPU $58.02 por kg | hoja de costos (precio + envío + ITBMS + casillero) |
 | Meta mensual | $300 | dato del negocio |
 | Precio P2S Combo | $799 | supuesto |
-| Vida útil | 6000 h | supuesto |
-| Consumo promedio | 0.15 kW | supuesto |
+| Vida útil P2S | 8000 h | hoja de costos |
+| Consumo imprimiendo | según el material (PLA 0.20 · PETG 0.24 · ABS 0.33 · ASA 0.35 · TPU 0.16 kW) + AMS 0.12 kW | hoja de costos |
 | Mano de obra | $6/h | supuesto (pon 0 si tu tiempo cuenta como ganancia) |
 | Horas vendibles/mes | 120 h | supuesto |
-| Otros materiales | $22–35/kg | supuesto |
+| PLA-CF | $35/kg | supuesto |
+| Riesgo de fallos | 6 % · 8 % · 10 % · 14 % · 18 % según complejidad | hoja de costos (10 % en complejidad media) |
 | Precio H2C | $2,400 | supuesto (sin módulo láser) |
-| Vida útil / consumo H2C | 8000 h · 0.25 kW | supuesto |
+| Vida útil / consumo H2C | 10000 h · según el material (PLA 0.20 · PETG 0.193 · ABS 0.30 · ASA 0.32 · TPU 0.16 kW) | hoja de costos |
 | Gastos fijos al mes | $40 | supuesto (internet, software, web, contador) |
 | Packaging básico | $0.18/u + $0.10/pedido | supuesto (bolsa + sticker; tarjeta) |
 | Packaging regalo | $0.85/u + $0.25/pedido | supuesto (caja kraft) |
@@ -108,7 +109,7 @@ La estimación desde STL es aproximada. Para afinarla, compara 10 a 20 piezas: a
 
 ## Publicar para el equipo (GitHub Pages)
 
-*Settings → Pages → Deploy from a branch →* `main` / raíz. El equipo solo necesita el enlace.
+*Settings → Pages → Deploy from a branch →* `master` / raíz. GitHub Pages gratis requiere que el repo sea público. El equipo solo necesita el enlace.
 
 Para probar en local:
 
