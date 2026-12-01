@@ -768,8 +768,8 @@ async function sha256(text) {
 }
 
 const ADMIN_SECTIONS = [
-  ['sec_printer', [['printer.name', 'text'], ['printer.priceUsd'], ['printer.lifeHours'], ['printer.powerKw'], ['printer.maintenancePerHour']]],
-  ['sec_printer2', [['printer2.name', 'text'], ['printer2.priceUsd'], ['printer2.lifeHours'], ['printer2.powerKw'], ['printer2.maintenancePerHour']]],
+  ['sec_printer', [['printer.name', 'text'], ['printer.priceUsd'], ['printer.lifeHours'], ['printer.powerKw'], ['printer.amsKw'], ['printer.maintenancePerHour']]],
+  ['sec_printer2', [['printer2.name', 'text'], ['printer2.priceUsd'], ['printer2.lifeHours'], ['printer2.powerKw'], ['printer2.amsKw'], ['printer2.maintenancePerHour']]],
   ['sec_costs', [['electricityPerKwh'], ['laborPerHour'], ['setupMinutes'], ['fixedCostsMonthly'], ['itbmsRate', 'pct']]],
   ['sec_pricing', [['monthlyProfitGoal'], ['sellableHoursPerMonth'], ['minOrderPrice'], ['minMargin', 'pct'], ['premiumMultiplier'], ['urgencyMultiplier'], ['roundingStep'], ['marketMaxPerGram']]],
   ['sec_complexity', [['marginByComplexity', 'pctlist'], ['failureRiskByComplexity', 'pctlist'], ['postMinutesByComplexity', 'list']]],
@@ -778,7 +778,7 @@ const ADMIN_SECTIONS = [
 // Listas que el administrador puede ampliar o recortar: filamentos, insumos, packaging,
 // envíos y métodos de pago. Cada fila es un elemento; "Agregar" crea una fila vacía.
 const ADMIN_LISTS = [
-  { key: 'materials', title: 'sec_materials', nameIsKey: true, fields: [['costPerKg', 'num', 'col_costPerKg'], ['density', 'num', 'col_density'], ['speedFactor', 'num', 'col_speedFactor']], blank: { costPerKg: 25, density: 1.24, speedFactor: 1 } },
+  { key: 'materials', title: 'sec_materials', nameIsKey: true, fields: [['costPerKg', 'num', 'col_costPerKg'], ['density', 'num', 'col_density'], ['speedFactor', 'num', 'col_speedFactor'], ['powerKw', 'num', 'col_kw1'], ['powerKw2', 'num', 'col_kw2']], blank: { costPerKg: 25, density: 1.24, speedFactor: 1, powerKw: 0, powerKw2: 0 } },
   { key: 'supplies', title: 'sec_supplies', fields: [['cost', 'num', 'col_costUnit']], blank: { cost: 0.1 } },
   { key: 'packaging', title: 'sec_packaging', fields: [['unit', 'num', 'col_perUnit'], ['order', 'num', 'col_perOrder']], blank: { unit: 0.2, order: 0 } },
   { key: 'shipping', title: 'sec_shipping', fields: [['cost', 'num', 'col_cost']], blank: { cost: 0 } },
@@ -894,8 +894,8 @@ function adminSection(sec, fields, cfg) {
       `<input data-path="${path}" data-index="${i}" data-type="${type}" type="number" step="any" value="${type === 'pctlist' ? +(v * 100).toFixed(2) : v}">`).join('')}</div></label>`;
   }
   const info = (label, v) => `<p class="admin-info muted">${t(label)}: <b>${money(v)}${t('perHour')}</b></p>`;
-  if (sec === 'sec_printer') html += info('machineRate', machineRatePerHour(cfg));
-  if (sec === 'sec_printer2') html += info('machineRate', machineRatePerHour(cfg, cfg.printer2));
+  if (sec === 'sec_printer') html += info('machineRate', machineRatePerHour(cfg, cfg.printer, cfg.materials.PLA));
+  if (sec === 'sec_printer2') html += info('machineRate', machineRatePerHour(cfg, cfg.printer2, cfg.materials.PLA));
   if (sec === 'sec_costs') html += info('overheadPerHour', (cfg.fixedCostsMonthly || 0) / Math.max(1, cfg.sellableHoursPerMonth));
   if (sec === 'sec_pricing') html += info('goalPerHour', cfg.monthlyProfitGoal / Math.max(1, cfg.sellableHoursPerMonth));
   return html + '</div>';

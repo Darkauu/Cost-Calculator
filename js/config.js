@@ -11,8 +11,9 @@ export const DEFAULT_CONFIG = {
     id: 'p2s-combo',
     name: 'Bambu Lab P2S Combo',
     priceUsd: 799,            // SUPUESTO: precio de compra
-    lifeHours: 6000,          // SUPUESTO: horas de vida útil para amortizar
-    powerKw: 0.15,            // SUPUESTO: consumo promedio imprimiendo PLA
+    lifeHours: 8000,          // Hoja de costos: vida útil estructural estimada
+    powerKw: 0.2,             // promedio si el material no trae su consumo (PLA, hoja de costos)
+    amsKw: 0.12,              // Hoja de costos: consumo del AMS imprimiendo; 0 si no se usa
     maintenancePerHour: 0.08, // SUPUESTO: boquillas, PEI, correas, lubricante
     bedMm: [256, 256, 256],
   },
@@ -23,8 +24,9 @@ export const DEFAULT_CONFIG = {
     name: 'Bambu Lab H2C',
     enabled: true,
     priceUsd: 2400,           // SUPUESTO: precio de compra (sin módulo láser)
-    lifeHours: 8000,          // SUPUESTO
-    powerKw: 0.25,            // SUPUESTO: cámara más grande y doble boquilla
+    lifeHours: 10000,         // Hoja de costos: vida útil estructural estimada
+    powerKw: 0.2,             // promedio si el material no trae su consumo (PLA, hoja de costos)
+    amsKw: 0,
     maintenancePerHour: 0.12, // SUPUESTO
     bedMm: [325, 320, 325],
   },
@@ -44,7 +46,7 @@ export const DEFAULT_CONFIG = {
   postMinutesByComplexity: [2, 4, 8, 15, 25],   // por unidad, según complejidad 1–5
 
   // Riesgo de falla (reimpresión de material + máquina), según complejidad 1–5
-  failureRiskByComplexity: [0.03, 0.05, 0.08, 0.12, 0.18],
+  failureRiskByComplexity: [0.06, 0.08, 0.10, 0.14, 0.18], // hoja de costos: 10 % en complejidad media
 
   // Margen objetivo sobre el precio, según complejidad 1–5
   marginByComplexity: [0.55, 0.60, 0.65, 0.68, 0.72],
@@ -105,12 +107,15 @@ export const DEFAULT_CONFIG = {
   ],
 
   materials: {
-    'PLA':    { costPerKg: 20, density: 1.24, speedFactor: 1.0 },
-    'PETG':   { costPerKg: 22, density: 1.27, speedFactor: 0.85 },
-    'ABS':    { costPerKg: 22, density: 1.04, speedFactor: 0.9 },
-    'ASA':    { costPerKg: 25, density: 1.07, speedFactor: 0.9 },
-    'TPU':    { costPerKg: 30, density: 1.21, speedFactor: 0.45 },
-    'PLA-CF': { costPerKg: 35, density: 1.30, speedFactor: 0.85 },
+    // costPerKg: rollo de 1 kg puesto en Panamá (precio + envío 6.99, + ITBMS 7 %, + retiro del
+    // casillero por aire 5.61), según la hoja "Tablas de Costo Vertex Studio Home".
+    // powerKw / powerKw2: consumo imprimiendo en la P2S / H2C, de la misma hoja.
+    'PLA':    { costPerKg: 29.13, density: 1.24, speedFactor: 1.0,  powerKw: 0.2,  powerKw2: 0.2 },
+    'PETG':   { costPerKg: 28.06, density: 1.27, speedFactor: 0.85, powerKw: 0.24, powerKw2: 0.193 },
+    'ABS':    { costPerKg: 30.2,  density: 1.04, speedFactor: 0.9,  powerKw: 0.33, powerKw2: 0.3 },
+    'ASA':    { costPerKg: 45.18, density: 1.07, speedFactor: 0.9,  powerKw: 0.35, powerKw2: 0.32 },
+    'TPU':    { costPerKg: 58.02, density: 1.21, speedFactor: 0.45, powerKw: 0.16, powerKw2: 0.16 },
+    'PLA-CF': { costPerKg: 35, density: 1.30, speedFactor: 0.85 }, // SUPUESTO: no está en la hoja
   },
 
   // Perfiles de calidad (alturas de capa típicas de Bambu Studio)

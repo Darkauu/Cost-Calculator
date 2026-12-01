@@ -10,7 +10,18 @@ const base = { grams: 50, hours: 2, complexity: 2, material: 'PLA', quality: 'st
 const close = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
 
 test('costo de máquina por hora: amortización + electricidad + mantenimiento', () => {
-  close(machineRatePerHour(cfg), 799 / 6000 + 0.15 * 0.25 + 0.08);
+  // P2S sin material: consumo promedio 0.2 kW + AMS 0.12 kW.
+  close(machineRatePerHour(cfg), 799 / 8000 + (0.2 + 0.12) * 0.25 + 0.08);
+});
+
+test('consumo eléctrico según el material y la impresora (hoja de costos)', () => {
+  const m = cfg.materials;
+  close(machineRatePerHour(cfg, cfg.printer, m.ASA), 799 / 8000 + (0.35 + 0.12) * 0.25 + 0.08);
+  close(machineRatePerHour(cfg, cfg.printer2, m.PETG), 2400 / 10000 + 0.193 * 0.25 + 0.12);
+  // Un material sin consumo propio usa el promedio de la impresora.
+  close(machineRatePerHour(cfg, cfg.printer, m['PLA-CF']), machineRatePerHour(cfg));
+  const asa = computeQuote({ ...base, material: 'ASA' }, cfg);
+  close(asa.breakdown.machine, 2 * machineRatePerHour(cfg, cfg.printer, m.ASA));
 });
 
 test('redondeo comercial hacia arriba', () => {
@@ -21,10 +32,10 @@ test('redondeo comercial hacia arriba', () => {
 
 test('desglose de costos de una pieza de 50 g / 2 h', () => {
   const q = computeQuote(base, cfg);
-  close(q.breakdown.material, 50 * 0.02 * 1.05);
-  close(q.breakdown.machine, 2 * machineRatePerHour(cfg));
+  close(q.breakdown.material, 50 * 0.02913 * 1.05);
+  close(q.breakdown.machine, 2 * machineRatePerHour(cfg, cfg.printer, cfg.materials.PLA));
   close(q.breakdown.labor, (10 + 4) / 60 * 6);
-  close(q.breakdown.risk, (q.breakdown.material + q.breakdown.machine) * 0.05);
+  close(q.breakdown.risk, (q.breakdown.material + q.breakdown.machine) * 0.08);
   close(q.breakdown.overhead, 2 * 40 / 120);
   close(q.cost, q.breakdown.material + q.breakdown.machine + q.breakdown.overhead + q.breakdown.labor + q.breakdown.risk);
 });
@@ -122,7 +133,9 @@ test('entrega incluida: se suma al precio y no se come el margen', () => {
   const b = computeQuote({ ...base, shipping: 'city', shippingMode: 'included' }, cfg);
   assert.ok(b.tiers.recommended.price >= a.tiers.recommended.price + 4 - 1e-9);
   assert.ok(b.tiers.minimum.margin >= cfg.minMargin - 1e-9);
-  assert.ok(b.tiers.recommended.profit >= a.tiers.recommended.profit - 1e-9);
+  // Con la comisión se conserva el margen objetivo (el redondeo a 0.50 puede mover centavos).
+  assert.ok(b.tiers.recommended.margin >= a.targetMargin - 1e-9);
+  assert.ok(b.tiers.recommended.profit >= a.productNet.recommended - a.cost - 1e-9);
   assert.equal(b.tiers.recommended.clientTotal, b.tiers.recommended.price);
 });
 
@@ -139,7 +152,9 @@ test('comisión de pago: el precio sube para conservar el margen', () => {
   assert.ok(b.tiers.recommended.price > a.tiers.recommended.price);
   close(b.tiers.recommended.fee, b.tiers.recommended.price * 0.045);
   assert.ok(b.tiers.minimum.margin >= cfg.minMargin - 1e-9, 'el mínimo sigue respetando el margen mínimo');
-  assert.ok(b.tiers.recommended.profit >= a.tiers.recommended.profit - 1e-9);
+  // Con la comisión se conserva el margen objetivo (el redondeo a 0.50 puede mover centavos).
+  assert.ok(b.tiers.recommended.margin >= a.targetMargin - 1e-9);
+  assert.ok(b.tiers.recommended.profit >= a.productNet.recommended - a.cost - 1e-9);
 });
 
 test('ITBMS se suma aparte y no cuenta como ganancia', () => {
