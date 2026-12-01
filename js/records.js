@@ -13,18 +13,21 @@ export const dayKey = (d = new Date()) => `${monthKey(d)}-${pad(d.getDate())}`;
  *   doc      lo que ve el cliente (clientDoc en app.js): items, prep, packaging, shipping, subtotal, taxRate, groups, urgent
  *   quote    cotización del vendedor (con el método de pago elegido): tiers, cost, extras, feePct, targetMargin, breakdown
  *   user     { email, name }
- *   client   { name, contact }
+ *   client   { name, contact, type }  type: Individual, Empresa…
+ *   category categoría de lo impreso: Electrónica, Marketing…
  *   negotiated  precio negociado (opcional)
  * @returns {{ pub: object, priv: object }}  pub: lo ve todo el equipo · priv: costos, solo admin
  */
-export function quoteRecord({ number, doc, quote, user, client = {}, negotiated = null, now = new Date() }) {
+export function quoteRecord({ number, doc, quote, user, client = {}, category = '', negotiated = null, now = new Date() }) {
   const tiers = quote.tiers;
   const pub = {
     number,
     month: monthKey(now),
     day: dayKey(now),
     createdBy: { email: user.email, name: user.name || user.email },
-    client: { name: String(client.name || '').trim(), contact: String(client.contact || '').trim() },
+    client: { name: String(client.name || '').trim(), contact: String(client.contact || '').trim(), type: String(client.type || '').trim() },
+    // Categoría de lo que se imprimió (Electrónica, Marketing, Geek…), para el panel de ventas.
+    category: String(category || '').trim(),
     items: doc.items.map((l) => ({
       name: l.name, material: l.job.material, finish: l.job.finish,
       quantity: l.qty, unit: r2(l.unit), pieces: r2(l.pieces), discount: l.discount || 0,

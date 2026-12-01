@@ -150,6 +150,10 @@
         <form id="orderOpts" class="opts" onsubmit="return false">
           <label><span data-i18n="clientName"></span><input type="text" id="clientName" autocomplete="off"></label>
           <label><span data-i18n="clientContact"></span><input type="text" id="clientContact" autocomplete="off"></label>
+          <label><span data-i18n="clientType"></span><input type="text" id="clientType" list="clientTypeList" autocomplete="off" data-i18n-placeholder="pickOrType"></label>
+          <label><span data-i18n="category"></span><input type="text" id="category" list="categoryList" autocomplete="off" data-i18n-placeholder="pickOrType"></label>
+          <datalist id="clientTypeList"></datalist>
+          <datalist id="categoryList"></datalist>
           <label><span data-i18n="packaging"></span><select id="packaging"></select></label>
           <label><span data-i18n="payment"></span><select id="payment"></select></label>
           <label><span data-i18n="shipping"></span><select id="shipping"></select></label>
