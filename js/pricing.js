@@ -308,3 +308,25 @@ export function computeOrder(jobs, order, cfg) {
     warnings: quotes.flatMap((q, i) => q.warnings.map((w) => ({ ...w, item: i }))),
   };
 }
+
+/**
+ * Reparte un precio final negociado entre las piezas del pedido: todas las piezas valen lo
+ * mismo (total ÷ piezas totales), sin descuentos ni líneas aparte. El precio por pieza va a
+ * centavos; la última línea absorbe la diferencia de redondeo para que la suma dé el total.
+ * @param {number}   total       precio negociado de toda la orden (sin ITBMS)
+ * @param {number[]} quantities  cantidad de cada modelo
+ * @returns {{ pieces: number, unit: number, lines: { quantity: number, unit: number, total: number }[] }}
+ */
+export function negotiatedLines(total, quantities) {
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const pieces = quantities.reduce((a, q) => a + q, 0);
+  const unit = pieces > 0 ? r2(total / pieces) : 0;
+  let used = 0;
+  const lines = quantities.map((quantity, i) => {
+    const last = i === quantities.length - 1;
+    const lineTotal = last ? r2(total - used) : r2(unit * quantity);
+    used += lineTotal;
+    return { quantity, unit, total: lineTotal };
+  });
+  return { pieces, unit, lines };
+}

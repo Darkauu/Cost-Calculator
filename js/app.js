@@ -1,7 +1,7 @@
 import { loadConfig, saveLocalConfig, clearLocalConfig, mergeConfig, DEFAULT_CONFIG } from './config.js';
 import { t, hasKey, getLang, setLang, applyI18n } from './i18n.js';
 import { analyzeMesh, estimatePrint, fitsBed } from './geometry.js';
-import { computeOrder, machineRatePerHour, selectPrinter, hmsToHours } from './pricing.js';
+import { computeOrder, machineRatePerHour, selectPrinter, hmsToHours, negotiatedLines } from './pricing.js';
 import { parseFile } from './parsers.js';
 import * as cloud from './cloud.js';
 import { quoteRecord, summarize, monthKey } from './records.js';
@@ -359,14 +359,20 @@ function renderSplit() {
   $('splitBody').innerHTML = rows.join('');
 }
 
+// Solo para uso interno: margen y ganancia de la orden con el precio negociado. No va en la
+// cotización que se copia o se imprime.
 function renderNegotiated() {
   const el = $('negotiatedStatus');
-  const v = parseFloat($('negotiated').value);
-  if (!state.quote || !(v > 0)) { el.hidden = true; return; }
+  const info = $('negotiatedInfo');
+  const v = negotiatedTotal();
+  if (!state.quote || !(v > 0)) { el.hidden = true; info.hidden = true; return; }
   const r = state.quote.evaluate(v);
+  const N = negotiatedLines(v, state.entries.map((e) => e.job.quantity));
   el.hidden = false;
   el.className = `pill ${r.status}`;
   el.textContent = `${t('margin')} ${pct(r.margin)} · ${t(`status_${r.status}`)}`;
+  info.hidden = false;
+  info.textContent = t('negotiatedInfo', { pieces: N.pieces, unit: money(N.unit), profit: money(r.profit) });
 }
 
 function renderBreakdown(q) {
@@ -533,6 +539,8 @@ function clientDoc() {
   const quotes = methods.map((m) => ({ ...m, q: computeOrder(jobs, { ...order, payment: m.id }, state.cfg) }));
   const base = quotes.length ? quotes.reduce((a, x) => (x.pct < a.pct ? x : a)) : { q: state.quote, pct: 0 };
   const bq = base.q;
+  const neg = negotiatedTotal();
+  if (neg > 0) return negotiatedDoc(neg, bq, quotes);
   const price = bq.tiers.recommended.price;
   const L = bq.lines(price);
   const r2 = (v) => Math.round(v * 100) / 100;
@@ -556,6 +564,28 @@ function clientDoc() {
   return {
     items, prep: Math.max(0, r2(L.product - pieces)), packaging: L.packaging, shipping: L.shipping,
     subtotal: L.product + L.packaging + L.shipping, taxRate: bq.taxRate, groups, urgent: bq.urgent,
+  };
+}
+
+// Precio final negociado de toda la orden (sin ITBMS), o 0 si no se escribió.
+function negotiatedTotal() {
+  const v = parseFloat($('negotiated').value);
+  return v > 0 ? v : 0;
+}
+
+// Cotización con precio negociado: cada pieza vale total ÷ piezas totales, sin descuentos,
+// sin preparación, packaging ni envío aparte (van dentro del total). Un solo total para todos
+// los métodos de pago.
+function negotiatedDoc(total, bq, quotes) {
+  const N = negotiatedLines(total, state.entries.map((e) => e.job.quantity));
+  const items = state.entries.map((e, k) => ({
+    name: itemName(e.item, e.i), job: e.job, qty: N.lines[k].quantity, unit: N.unit, pieces: N.lines[k].total, discount: 0,
+    quality: e.item.sliced && !manualOf(e.item) ? '—' : t(`quality_${e.job.quality}`),
+  }));
+  const names = quotes.length ? quotes.map((m) => m.name) : [t('payment')];
+  return {
+    items, prep: 0, packaging: 0, shipping: 0, subtotal: total, taxRate: bq.taxRate,
+    groups: [{ pct: 0, names, tier: bq.evaluate(total) }], urgent: bq.urgent, negotiated: true,
   };
 }
 
@@ -1130,7 +1160,12 @@ async function init() {
     const sel = e.target.closest('[data-sel]');
     if (sel && +sel.dataset.sel !== state.active) selectItem(+sel.dataset.sel);
   });
-  $('negotiated').addEventListener('input', () => { renderNegotiated(); renderSplit(); });
+  $('negotiated').addEventListener('input', () => {
+    state.quoteNo = null; // la cotización cambió: se guarda y se imprime con número nuevo
+    $('saveStatus').hidden = true;
+    state.splitTier = negotiatedTotal() > 0 ? 'negotiated' : 'recommended';
+    renderNegotiated(); renderSplit();
+  });
   $('splitTier').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tier]');
     if (b) { state.splitTier = b.dataset.tier; renderSplit(); }

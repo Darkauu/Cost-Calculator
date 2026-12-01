@@ -230,7 +230,7 @@ select:disabled, .seg.disabled { opacity: .55; }
 .notes li b { font-variant-numeric: tabular-nums; }
 .goal-bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin-top: 2px; }
 .goal-bar i { display: block; height: 100%; background: var(--good); }
-.negotiate { display: block; margin-top: 16px; }
+.negotiate { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
 .negotiate-row { display: flex; gap: 10px; align-items: center; }
 .negotiate-row input { max-width: 180px; }
 .warnings { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 6px; }

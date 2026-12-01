@@ -291,3 +291,22 @@ test('de fábrica: sin tarjeta y ningún método de pago cobra comisión', () =>
   assert.equal(DEFAULT_CONFIG.paymentFees.card, undefined);
   for (const v of Object.values(DEFAULT_CONFIG.paymentFees)) assert.equal(v.pct, 0);
 });
+
+test('precio negociado: cada pieza vale total ÷ piezas y la suma da el total', async () => {
+  const { negotiatedLines } = await import('../js/pricing.js');
+  const n = negotiatedLines(120, [10, 20]);
+  assert.equal(n.pieces, 30);
+  assert.equal(n.unit, 4);
+  assert.deepEqual(n.lines.map((l) => l.total), [40, 80]);
+  const odd = negotiatedLines(100, [1, 2]);
+  assert.equal(odd.unit, 33.33);
+  assert.equal(odd.lines[0].total, 33.33);
+  close(odd.lines.reduce((a, l) => a + l.total, 0), 100);
+});
+
+test('precio negociado: el margen de la orden sale del total negociado', () => {
+  const q = computeQuote({ ...base, quantity: 10 }, cfg);
+  const r = q.evaluate(100);
+  close(r.profit, 100 - q.cost);
+  close(r.margin, (100 - q.cost) / 100);
+});
