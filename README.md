@@ -67,7 +67,7 @@ Ejemplos con la configuración inicial (PLA, P2S, datos exactos):
 
 ## Historial y PO (nube)
 
-Con Firebase configurado, arriba a la derecha aparece **Iniciar sesión** (cuenta de Google). Al copiar, imprimir o pulsar **Guardar en historial**, la cotización se guarda con su número, el cliente y el vendedor. En **Historial** se filtra por mes, estado o cliente, y cada cotización se marca como **PO** (precio final pagado y fecha) o **Perdida**. El resumen muestra cotizaciones, PO, conversión, ventas y, para el admin, la ganancia real contra la meta mensual. Configuración paso a paso: [docs/FIREBASE.md](docs/FIREBASE.md).
+Con Firebase configurado, arriba a la derecha aparece **Iniciar sesión** (cuenta de Google). La cotización solo se guarda al pulsar **Guardar en historial** (copiar o imprimir no guardan, para poder hacer vistas previas), con su número, el cliente y el vendedor. En **Historial** se filtra por mes, estado o cliente, y cada cotización se marca como **PO** (precio final pagado y fecha) o **Perdida**. Un admin puede borrar cotizaciones (🗑, con confirmación). El resumen muestra cotizaciones, PO, conversión, ventas y, para el admin, la ganancia real contra la meta mensual. Configuración paso a paso: [docs/FIREBASE.md](docs/FIREBASE.md).
 
 ## Administración
 
