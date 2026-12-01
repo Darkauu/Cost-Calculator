@@ -1,7 +1,7 @@
 // Textos de la interfaz en español e inglés.
 export const STRINGS = {
   es: {
-    appTitle: 'Cotizador de impresión 3D',
+    appTitle: 'Cotizador',
     appSubtitle: 'Sube el modelo, elige las opciones y obtén el precio.',
     admin: 'Administración',
     lock: 'Bloquear',
@@ -335,7 +335,7 @@ export const STRINGS = {
     needMaterial: 'Debe quedar al menos un filamento.',
   },
   en: {
-    appTitle: '3D Printing Quote Calculator',
+    appTitle: 'Quote calculator',
     appSubtitle: 'Upload the model, pick the options and get the price.',
     admin: 'Admin',
     lock: 'Lock',

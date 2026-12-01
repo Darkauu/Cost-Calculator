@@ -174,11 +174,16 @@ function recompute() {
   if (!state.quote) {
     $('emptyResult').hidden = false;
     $('resultBody').hidden = true;
+    $('priceBar').hidden = true;
     return;
   }
   $('emptyResult').hidden = true;
   $('resultBody').hidden = false;
   renderQuote(state.quote);
+  // Barra fija en el celular: el precio recomendado siempre a la vista.
+  const rec = state.quote.tiers.recommended;
+  $('priceBar').hidden = false;
+  $('priceBar').innerHTML = `<span>${t('tier_recommended')}</span><b>${money(rec.price)}</b><span class="pill ${rec.status}">${t('margin')} ${pct(rec.margin)}</span>`;
 }
 
 // Parte del precio recomendado que le toca a cada modelo (preparación + piezas, sin gastos adicionales).
@@ -1187,6 +1192,7 @@ async function init() {
     state.splitTier = negotiatedTotal() > 0 ? 'negotiated' : 'recommended';
     renderNegotiated(); renderSplit();
   });
+  $('priceBar').addEventListener('click', () => $('result').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   $('splitTier').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tier]');
     if (b) { state.splitTier = b.dataset.tier; renderSplit(); }

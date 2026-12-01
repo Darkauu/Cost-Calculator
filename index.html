@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cotizador 3D</title>
+  <title>Cotizador Vertex Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
   <link rel="stylesheet" href="css/styles.css">
   <script type="importmap">
     {
@@ -17,9 +20,16 @@
 </head>
 <body>
   <header class="topbar">
-    <div>
-      <h1 data-i18n="appTitle">Cotizador de impresión 3D</h1>
-      <p class="muted" data-i18n="appSubtitle"></p>
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
+        <path d="M16 4 L28 26 L4 26 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M16 4 L16 18 L28 26 M16 18 L4 26" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/>
+        <circle cx="16" cy="4" r="2.6" class="brand-dot"/><circle cx="28" cy="26" r="2.2" fill="currentColor"/><circle cx="4" cy="26" r="2.2" fill="currentColor"/><circle cx="16" cy="18" r="1.8" fill="currentColor"/>
+      </svg>
+      <div>
+        <h1><span class="brand-name">Vertex Studio</span><span class="brand-app" data-i18n="appTitle">Cotizador</span></h1>
+        <p class="muted" data-i18n="appSubtitle"></p>
+      </div>
     </div>
     <div class="topbar-actions">
       <div class="seg" role="group" aria-label="Idioma / Language">
@@ -38,7 +48,7 @@
     <section class="col">
       <div class="card models" id="modelsCard">
         <div class="models-head">
-          <h2 data-i18n="models"></h2>
+          <h2 class="step" data-step="1" data-i18n="models"></h2>
           <button type="button" class="btn small" id="addModel" data-i18n="addModel"></button>
         </div>
         <ul class="model-list" id="modelList"></ul>
@@ -90,11 +100,9 @@
         </div>
         <p class="muted small" data-i18n="manualHint"></p>
       </details>
-    </section>
 
-    <section class="col">
       <div class="card">
-        <h2 id="modelOptionsTitle" data-i18n="options"></h2>
+        <h2 class="step" data-step="2" id="modelOptionsTitle" data-i18n="options"></h2>
         <form id="opts" class="opts" onsubmit="return false">
           <label><span data-i18n="material"></span><select id="material"></select></label>
           <label><span data-i18n="quantity"></span><input type="number" id="quantity" value="1" min="1" step="1" inputmode="numeric"></label>
@@ -137,7 +145,7 @@
       </div>
 
       <div class="card">
-        <h2 data-i18n="orderOptions"></h2>
+        <h2 class="step" data-step="3" data-i18n="orderOptions"></h2>
         <p class="muted small" data-i18n="orderHint"></p>
         <form id="orderOpts" class="opts" onsubmit="return false">
           <label><span data-i18n="clientName"></span><input type="text" id="clientName" autocomplete="off"></label>
@@ -155,12 +163,21 @@
           <label class="full check"><input type="checkbox" id="itbms"><span id="itbmsLabel" data-i18n="itbms"></span></label>
         </form>
       </div>
+    </section>
 
+    <section class="col col-result">
       <div class="card result" id="result">
         <h2 data-i18n="prices"></h2>
         <p class="muted" id="emptyResult" data-i18n="emptyResult"></p>
         <div id="resultBody" hidden>
           <div class="tiers" id="tiers"></div>
+          <ul class="warnings" id="warnings"></ul>
+          <div class="actions">
+            <button type="button" class="btn primary" id="copyBtn" data-i18n="copyQuote"></button>
+            <button type="button" class="btn" id="printBtn" data-i18n="printQuote"></button>
+            <button type="button" class="btn hidden" id="saveBtn" data-i18n="saveQuote"></button>
+          </div>
+          <p class="muted small save-status" id="saveStatus" hidden></p>
           <ul class="notes" id="notes"></ul>
           <label class="negotiate">
             <span data-i18n="negotiated"></span>
@@ -178,18 +195,12 @@
             </div>
             <table class="split-table"><tbody id="splitBody"></tbody></table>
           </div>
-          <ul class="warnings" id="warnings"></ul>
-          <div class="actions">
-            <button type="button" class="btn primary" id="copyBtn" data-i18n="copyQuote"></button>
-            <button type="button" class="btn" id="printBtn" data-i18n="printQuote"></button>
-            <button type="button" class="btn hidden" id="saveBtn" data-i18n="saveQuote"></button>
-          </div>
-          <p class="muted small save-status" id="saveStatus" hidden></p>
           <div class="breakdown hidden" id="breakdown"></div>
         </div>
       </div>
     </section>
   </main>
+  <button type="button" class="price-bar" id="priceBar" hidden></button>
 
   <div id="printSheet" class="print-sheet"></div>
 
