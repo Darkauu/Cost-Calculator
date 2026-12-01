@@ -110,7 +110,7 @@ h3 { font-size: .95rem; font-weight: 650; }
 
 /* ---------- estructura ---------- */
 .layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 460px); gap: 24px; align-items: start;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 500px); gap: 24px; align-items: start;
   max-width: 1240px; margin: 0 auto; padding: 24px 28px 56px;
 }
 .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -279,6 +279,7 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
 .result .actions { margin-top: 16px; }
 .result .actions .btn { flex: 1 1 auto; }
 .result .actions .btn.primary { flex-basis: 100%; padding: 12px 15px; font-size: 1rem; }
+.result .actions .btn:not(.primary) { flex: 1 1 0; }
 
 .pill { font-size: .75rem; font-weight: 600; padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
 .pill.good { background: var(--good-soft); color: var(--good); }
@@ -303,7 +304,9 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
 
 /* desglose del precio (ventas) */
 .split { margin-top: 20px; }
-.split-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.split-head { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 10px; }
+/* Botones de igual ancho: no se mueven al cambiar de nivel ni al aparecer "Negociado". */
+.split-head .seg > button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .split-head h3 { margin: 0; }
 .seg.small > button { padding: 4px 10px; font-size: .8rem; }
 .split-table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
@@ -478,3 +481,9 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
 /* tipo de cliente y categoría en el historial */
 .tags { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 1px; }
 .tag { font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+
+/* criterio de evaluación de la complejidad */
+.cx-criteria { margin: 0; font-size: .84rem; line-height: 1.45; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border-left: 3px solid var(--text); }
+.cx-criteria .muted { display: block; margin-top: 3px; font-size: .78rem; }
+.complexity .cx-criteria { flex-basis: 100%; }
+.seg > button:disabled { opacity: .45; cursor: not-allowed; }
