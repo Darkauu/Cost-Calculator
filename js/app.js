@@ -690,11 +690,12 @@ async function saveCurrent({ silent = false } = {}) {
   const doc = clientDoc();
   const quote = state.quote;
   const user = state.member;
-  const client = { name: $('clientName').value, contact: $('clientContact').value };
+  const client = { name: $('clientName').value, contact: $('clientContact').value, type: $('clientType').value };
+  const category = $('category').value;
   const negotiated = parseFloat($('negotiated').value) || null;
   const number = state.quoteNo || (state.quoteNo = newQuoteNumber());
   try {
-    const saved = await cloud.saveQuote({ number, make: (n) => quoteRecord({ number: n, doc, quote, user, client, negotiated }) }, newQuoteNumber);
+    const saved = await cloud.saveQuote({ number, make: (n) => quoteRecord({ number: n, doc, quote, user, client, category, negotiated }) }, newQuoteNumber);
     state.quoteNo = saved;
     state.savedNo = saved;
     $('saveStatus').hidden = false;
@@ -714,7 +715,7 @@ function renderHistory() {
   const st = $('histStatus').value;
   const q = $('histSearch').value.trim().toLowerCase();
   const list = rows.filter((r) => (st === 'all' || r.status === st)
-    && (!q || [r.number, r.client?.name, r.createdBy?.name].join(' ').toLowerCase().includes(q)));
+    && (!q || [r.number, r.client?.name, r.client?.type, r.category, r.createdBy?.name].join(' ').toLowerCase().includes(q)));
   const s = summarize(rows, privs);
   const goal = state.cfg.monthlyProfitGoal;
   const card = (label, value, sub = '') => `<div class="hs"><span class="muted small">${label}</span><b>${value}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`;
@@ -749,7 +750,7 @@ function renderHistory() {
     const items = r.items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
     return `<tr>
       <td><b>#${esc(r.number)}</b><br><span class="muted small">${esc(r.day)}</span></td>
-      <td>${esc(r.client?.name || '—')}<br><span class="muted small">${esc(items)}</span></td>
+      <td>${esc(r.client?.name || '—')}${r.client?.type || r.category ? `<br><span class="tags">${[r.client?.type, r.category].filter(Boolean).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</span>` : ''}<br><span class="muted small">${esc(items)}</span></td>
       <td>${esc(r.createdBy?.name || '')}</td>
       <td class="num">${money(r.prices.recommended)}</td>
       <td>${statusPill(r.status)}${r.poDate ? `<br><span class="muted small">${esc(r.poDate)}</span>` : ''}</td>
@@ -838,6 +839,8 @@ const ADMIN_LISTS = [
   { key: 'supplies', title: 'sec_supplies', fields: [['cost', 'num', 'col_costUnit']], blank: { cost: 0.1 } },
   { key: 'packaging', title: 'sec_packaging', fields: [['unit', 'num', 'col_perUnit'], ['order', 'num', 'col_perOrder']], blank: { unit: 0.2, order: 0 } },
   { key: 'shipping', title: 'sec_shipping', fields: [['cost', 'num', 'col_cost']], blank: { cost: 0 } },
+  { key: 'clientTypes', title: 'sec_clientTypes', fields: [], blank: {} },
+  { key: 'categories', title: 'sec_categories', fields: [], blank: {} },
   { key: 'paymentFees', title: 'sec_payments', fields: [['pct', 'pct', 'col_pct']], blank: { pct: 0 } },
 ];
 
@@ -913,6 +916,7 @@ const ICONS = {
   supplies: '<path d="M14 4a3 3 0 104 4l-9 9a2 2 0 11-3-3z"/><path d="M5 19l2-2"/>',
   packaging: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
   shipping: '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/>',
+  clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2 .8 3.2 2.6 3.5 5.2"/>',
   payments: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/>',
   cloud: '<path d="M7 18a4 4 0 01-.6-7.96A6 6 0 0118 9a4.5 4.5 0 01-.5 9z"/>',
   security: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
@@ -929,6 +933,7 @@ const ADMIN_TABS = [
   { id: 'packaging', icon: 'packaging', title: 'tab_packaging', lists: ['packaging'] },
   { id: 'shipping', icon: 'shipping', title: 'tab_shipping', lists: ['shipping'] },
   { id: 'payments', icon: 'payments', title: 'tab_payments', lists: ['paymentFees'] },
+  { id: 'clients', icon: 'clients', title: 'tab_clients', lists: ['clientTypes', 'categories'] },
   { id: 'cloud', icon: 'cloud', title: 'tab_cloud', cloud: true },
   { id: 'security', icon: 'security', title: 'tab_security', extra: true },
 ];
@@ -1084,6 +1089,9 @@ function currentPrinter() { return selectPrinter(state.cfg, $('printer').value);
 
 function fillPrinterAndShipping() {
   const cfg = state.cfg;
+  const opts = (list) => Object.values(list || {}).map((v) => `<option value="${esc(v.name)}"></option>`).join('');
+  $('clientTypeList').innerHTML = opts(cfg.clientTypes);
+  $('categoryList').innerHTML = opts(cfg.categories);
   const ps = $('printer');
   const prevP = ps.value || 'printer';
   const list = [['printer', cfg.printer]];
@@ -1176,7 +1184,11 @@ async function init() {
     recompute();
   });
   // Los datos del cliente no cambian el precio (ni el número de cotización ya guardada).
-  const onOrder = (e) => { if (!e.target.closest('#clientName, #clientContact')) recompute(); };
+  // Los datos del cliente no cambian el precio, pero sí lo que se guarda: número nuevo.
+  const onOrder = (e) => {
+    if (!e.target.closest('#clientName, #clientContact, #clientType, #category')) recompute();
+    else { state.quoteNo = null; $('saveStatus').hidden = true; }
+  };
   $('orderOpts').addEventListener('input', onOrder);
   $('orderOpts').addEventListener('change', onOrder);
   $('addModel').addEventListener('click', addItem);

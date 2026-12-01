@@ -52,3 +52,13 @@ test('resumen del mes: conversión, ventas con precio final y ganancia real', ()
 test('clave de mes', () => {
   assert.equal(monthKey(new Date(2026, 0, 5)), '2026-01');
 });
+
+test('el registro guarda el tipo de cliente y la categoría (texto libre, sin espacios sobrantes)', async () => {
+  const { quoteRecord } = await import('../js/records.js');
+  const tier = { price: 10, clientTotal: 10, margin: 0.5, profit: 5 };
+  const doc = { items: [], prep: 0, packaging: 0, shipping: 0, subtotal: 10, taxRate: 0, groups: [], urgent: false };
+  const quote = { tiers: { minimum: tier, recommended: tier, premium: tier }, cost: 5, extras: {}, feePct: 0, targetMargin: 0.5 };
+  const { pub } = quoteRecord({ number: '202612010001', doc, quote, user: { email: 'a@b.c' }, client: { name: 'X', type: ' Empresa ' }, category: 'Llaveros NFC ' });
+  assert.equal(pub.client.type, 'Empresa');
+  assert.equal(pub.category, 'Llaveros NFC');
+});

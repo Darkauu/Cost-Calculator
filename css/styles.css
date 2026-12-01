@@ -474,3 +474,7 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
   .print-sheet .num { text-align: right; }
   .print-sheet img { max-width: 260px; margin-top: 12px; border: 1px solid #ddd; }
 }
+
+/* tipo de cliente y categoría en el historial */
+.tags { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 1px; }
+.tag { font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }

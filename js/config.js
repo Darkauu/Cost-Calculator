@@ -92,6 +92,26 @@ export const DEFAULT_CONFIG = {
     // Sin POS ni links de pago por ahora. Si se agregan, se crean en Administración → Pagos.
   },
 
+  // Tipo de cliente y categoría de lo que se imprimió: se guardan con cada cotización para
+  // poder separar ingresos por segmento en el panel de ventas. Son sugerencias: en la
+  // cotización también se puede escribir un valor nuevo.
+  clientTypes: {
+    individual: { name: 'Individual' },
+    company:    { name: 'Empresa' },
+    education:  { name: 'Institución educativa' },
+    government: { name: 'Gobierno / ONG' },
+  },
+  categories: {
+    electronics: { name: 'Electrónica' },
+    marketing:   { name: 'Marketing y promocionales' },
+    geek:        { name: 'Geek / coleccionables' },
+    education:   { name: 'Educación' },
+    home:        { name: 'Hogar y decoración' },
+    parts:       { name: 'Repuestos y piezas técnicas' },
+    gifts:       { name: 'Regalos y eventos' },
+    other:       { name: 'Otro' },
+  },
+
   // Insumos / consumibles que se agregan por unidad (el vendedor marca cuántos lleva cada pieza).
   supplies: {
     ring:   { name: 'Argolla de llavero',      cost: 0.12 }, // SUPUESTO
@@ -175,7 +195,7 @@ export function mergeConfig(base, override) {
 // Listas que el administrador edita completas: reemplazan a las de por defecto (así un
 // elemento borrado no reaparece). Acepta el formato anterior (número suelto) de shipping y
 // paymentFees.
-export const LIST_KEYS = ['materials', 'packaging', 'shipping', 'paymentFees', 'supplies'];
+export const LIST_KEYS = ['materials', 'packaging', 'shipping', 'paymentFees', 'supplies', 'clientTypes', 'categories'];
 function normalizeList(key, list) {
   const out = {};
   for (const [id, v] of Object.entries(list)) {
