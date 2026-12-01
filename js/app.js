@@ -171,6 +171,7 @@ function recompute() {
   state.quote = state.entries.length ? computeOrder(state.entries.map((e) => e.job), orderOptions(), state.cfg) : null;
   renderModels();
   renderAnalysis(activeJob);
+  renderComplexityHelp();
   if (!state.quote) {
     $('emptyResult').hidden = false;
     $('resultBody').hidden = true;
@@ -275,22 +276,35 @@ function renderAnalysis(job) {
   const level = job?.complexity ?? a?.complexity.level ?? 2;
   const proposed = a?.complexity.level;
   const manual = $('complexity').value !== 'auto';
+  // En lugar de explicar por qué, se muestra el criterio del nivel elegido.
   let reason = '';
-  if (a) {
-    const f = a.complexity.factors;
-    const names = Object.entries(f).filter(([, v]) => v > 0).sort((p, q) => q[1] - p[1]).map(([k]) => t(`factor_${k}`));
-    reason = names.length ? `${t('complexityBecause')}: ${names.join(', ')}` : t('complexityPlain');
-    if (manual) reason = `${t('complexityProposed', { n: proposed })} · ${reason}`;
-  }
+  if (a && manual) reason = t('complexityProposed', { n: proposed });
   // Puntos clicables: el sistema propone, el vendedor decide (clic en el nivel o en "Auto").
   $('complexityBox').innerHTML = `
     <strong>${t('complexity')}: ${level} · ${t(`level_${level}`)}${manual ? ` <span class="badge">${t('complexityManual')}</span>` : ''}</strong>
     <span class="dots pick" role="group" aria-label="${esc(t('complexity'))}">${[1, 2, 3, 4, 5].map((i) =>
       `<button type="button" data-level="${i}" class="${i <= level ? 'on' : ''}" title="${i} · ${esc(t(`level_${i}`))}" aria-pressed="${i === level}"></button>`).join('')}
       ${manual ? `<button type="button" class="auto" data-level="auto">${t('complexityAuto')}${proposed ? ` (${proposed})` : ''}</button>` : ''}</span>
-    ${reason ? `<span class="muted small">${esc(reason)}</span>` : ''}`;
+    ${reason ? `<span class="muted small">${esc(reason)}</span>` : ''}
+    <p class="cx-criteria">${criteriaHtml(level)}</p>`;
   const autoOpt = $('complexity').options[0];
   autoOpt.textContent = t('complexityAuto') + (proposed ? ` (${proposed})` : '');
+}
+
+// Criterio de evaluación de un nivel de complejidad, con lo que suma al precio.
+function criteriaHtml(level) {
+  const i = level - 1;
+  const cfg = state.cfg;
+  return `<b>${level} · ${esc(t(`level_${level}`))}:</b> ${esc(t(`criteria_${level}`))}
+    <span class="muted">${esc(t('criteriaCost', { min: cfg.postMinutesByComplexity[i], risk: pct(cfg.failureRiskByComplexity[i]) }))}</span>`;
+}
+
+// Debajo del selector de complejidad: el criterio del nivel elegido (o del propuesto en Automática).
+function renderComplexityHelp() {
+  const sel = $('complexity').value;
+  const job = state.entries.find((e) => e.item === cur())?.job;
+  const level = sel === 'auto' ? (job?.complexity ?? cur()?.analysis?.complexity.level ?? 2) : +sel;
+  $('complexityHelp').innerHTML = criteriaHtml(level);
 }
 
 function renderQuote(q) {
@@ -310,7 +324,8 @@ function renderQuote(q) {
 
   const notes = [];
   if (multi) notes.push(`<li><span>${t('orderModels', { n: q.items.length })}</span><b>${q.quantity} ${t('units')}</b></li>`);
-  if (q.discountPct) notes.push(`<li><span>${t('discountApplied')}</span><b>−${pct(q.discountPct)}</b></li>`);
+  // Con precio negociado no hay descuentos: el total ya es el acordado.
+  if (q.discountPct && !(negotiatedTotal() > 0)) notes.push(`<li><span>${t('discountApplied')}</span><b>−${pct(q.discountPct)}</b></li>`);
   if (q.urgent) notes.push(`<li><span>${t('urgentApplied')}</span><b>+${pct(state.cfg.urgencyMultiplier - 1)}</b></li>`);
   if (q.extras.packaging > 0.004) notes.push(`<li><span>${t('packNote')}</span><b>${money(q.extras.packaging)}</b></li>`);
   if (q.extras.shipping > 0.004) notes.push(`<li><span>${t('shipNote')}</span><b>${money(q.extras.shipping)}</b></li>`);
@@ -348,10 +363,13 @@ function renderSplit() {
   const q = state.quote;
   if (!q) return;
   const neg = parseFloat($('negotiated').value);
-  const keys = SPLIT_ORDER.filter((k) => k !== 'negotiated' || neg > 0);
-  if (!keys.includes(state.splitTier)) state.splitTier = 'recommended';
-  $('splitTier').innerHTML = keys.map((k) =>
-    `<button type="button" data-tier="${k}" class="${k === state.splitTier ? 'active' : ''}" aria-pressed="${k === state.splitTier}">${t(k === 'negotiated' ? 'tier_negotiated' : `tier_${k}`)}</button>`).join('');
+  // Los cuatro botones están siempre (Negociado se activa al escribir el precio), así no se mueven.
+  const hasNeg = neg > 0;
+  if (!SPLIT_ORDER.includes(state.splitTier) || (state.splitTier === 'negotiated' && !hasNeg)) state.splitTier = 'recommended';
+  $('splitTier').innerHTML = SPLIT_ORDER.map((k) => {
+    const off = k === 'negotiated' && !hasNeg;
+    return `<button type="button" data-tier="${k}" class="${k === state.splitTier ? 'active' : ''}" aria-pressed="${k === state.splitTier}"${off ? ` disabled title="${esc(t('negotiatedHintTab'))}"` : ''}>${t(k === 'negotiated' ? 'tier_negotiated' : `tier_${k}`)}</button>`;
+  }).join('');
   const price = state.splitTier === 'negotiated' ? neg : q.tiers[state.splitTier].price;
   const tr = q.evaluate(price);
   const parts = q.split(price).filter(([k, v]) => k === 'profit' || v > 0.004);
@@ -1202,7 +1220,7 @@ async function init() {
     state.quoteNo = null; // la cotización cambió: se guarda y se imprime con número nuevo
     $('saveStatus').hidden = true;
     state.splitTier = negotiatedTotal() > 0 ? 'negotiated' : 'recommended';
-    renderNegotiated(); renderSplit();
+    renderQuote(state.quote);
   });
   $('priceBar').addEventListener('click', () => $('result').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   $('splitTier').addEventListener('click', (e) => {

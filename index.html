@@ -120,6 +120,7 @@
               <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
             </select>
           </label>
+          <p class="full cx-criteria" id="complexityHelp" aria-live="polite"></p>
           <label><span data-i18n="perFile"></span><input type="number" id="perFile" value="1" min="1" step="1" inputmode="numeric" data-i18n-title="perFileHint"></label>
           <fieldset class="full" id="suppliesBox">
             <legend data-i18n="suppliesTitle"></legend>
@@ -177,9 +178,9 @@
           <div class="tiers" id="tiers"></div>
           <ul class="warnings" id="warnings"></ul>
           <div class="actions">
-            <button type="button" class="btn primary" id="copyBtn" data-i18n="copyQuote"></button>
+            <button type="button" class="btn primary hidden" id="saveBtn" data-i18n="saveQuote"></button>
+            <button type="button" class="btn" id="copyBtn" data-i18n="copyQuote"></button>
             <button type="button" class="btn" id="printBtn" data-i18n="printQuote"></button>
-            <button type="button" class="btn hidden" id="saveBtn" data-i18n="saveQuote"></button>
           </div>
           <p class="muted small save-status" id="saveStatus" hidden></p>
           <ul class="notes" id="notes"></ul>
