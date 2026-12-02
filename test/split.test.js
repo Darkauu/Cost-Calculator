@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allocate, totals, investmentTarget, usesAsset, orderMargin } from '../js/split.js';
+import { allocate, totals, investmentTarget, usesAsset, orderMargin, assetWeight } from '../js/split.js';
 
 const close = (a, b, tol = 0.011) => assert.ok(Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
 const partners = { ale: { name: 'Alejandro' }, b: { name: 'Socio B' }, c: { name: 'Socio C' } };
@@ -86,4 +86,37 @@ test('sin costos guardados o con pérdida no se reparte nada', () => {
 test('usesAsset: impresora por defecto y materiales', () => {
   assert.ok(usesAsset({ items: [{}] }, 'printer:printer'));
   assert.ok(!usesAsset({ items: [{ material: 'PLA' }] }, 'material:PETG'));
+});
+
+const fil = (material, color, grams) => ({ material, color, grams });
+
+test('filamento por color: solo cuenta si se usó ese color', () => {
+  const investments = { blanco: { name: 'PLA blanco', partner: 'ale', asset: 'material:PLA', color: 'Blanco', amount: 100 } };
+  const negro = po('1', 100, [{ material: 'PLA', filaments: [fil('PLA', 'Negro', 50)] }]);
+  const blanco = po('2', 100, [{ material: 'PLA', filaments: [fil('PLA', 'blanco', 50)] }], '2026-12-02');
+  const { orders } = allocate([negro, blanco], { 1: priv(30), 2: priv(30) }, { partners, investments });
+  assert.equal(orders[0].recovery.length, 0);
+  close(orders[1].recovery[0].amount, 8.4);
+});
+
+test('multicolor: la recuperación va por los gramos del filamento financiado', () => {
+  const investments = { blanco: { name: 'PLA blanco', partner: 'ale', asset: 'material:PLA', color: 'Blanco', amount: 100 } };
+  const mix = po('1', 100, [{ material: 'PLA', filaments: [fil('PLA', 'Blanco', 30), fil('PLA', 'Negro', 70)] }]);
+  const { orders } = allocate([mix], { 1: priv(30) }, { partners, investments });
+  close(orders[0].recovery[0].amount, 8.4 * 0.3);
+  close(orders[0].shares.b, (56 - 2.52) / 3);
+});
+
+test('modos de recuperación: any paga completo, cost pondera por costo del material', () => {
+  const inv = { asset: 'material:TPU', color: '' };
+  const mix = po('1', 100, [{ filaments: [fil('TPU', 'Negro', 20), fil('PLA', 'Blanco', 80)] }]);
+  close(assetWeight(mix, inv, {}), 0.2, 1e-9);
+  assert.equal(assetWeight(mix, inv, { recoveryMode: 'any' }), 1);
+  const materials = { TPU: { costPerKg: 60 }, PLA: { costPerKg: 30 } };
+  close(assetWeight(mix, inv, { recoveryMode: 'cost', materials }), (20 * 60) / (20 * 60 + 80 * 30), 1e-9);
+});
+
+test('inversión sin color cuenta para cualquier color de ese material', () => {
+  const mix = po('1', 100, [{ filaments: [fil('PLA', 'Rojo', 40), fil('PETG', 'Negro', 60)] }]);
+  close(assetWeight(mix, { asset: 'material:PLA' }), 0.4, 1e-9);
 });

@@ -172,6 +172,20 @@ export const DEFAULT_CONFIG = {
   fundPct: 0.2,              // fondo del negocio: paga los gastos fijos de cada mes
   recoveryPct: 0.15,         // de lo que queda, para quien financió un activo usado en la PO
   financingPremium: 0.05,    // se recupera lo invertido + este %
+  // Cómo cuenta un filamento financiado en una PO: 'cost' (gramos × costo por kg, pedido por
+  // Alejandro), 'grams' (solo gramos)
+  // o 'any' (el % completo con solo usarlo).
+  recoveryMode: 'cost',
+  // Colores de filamento: cada modelo elige uno o varios (multicolor) con sus gramos.
+  colors: {
+    blanco: { name: 'Blanco', hex: '#f4f4f2' },
+    negro: { name: 'Negro', hex: '#1b1b1b' },
+    gris: { name: 'Gris', hex: '#8b9099' },
+    rojo: { name: 'Rojo', hex: '#d0312d' },
+    azul: { name: 'Azul', hex: '#1f5fd6' },
+    amarillo: { name: 'Amarillo', hex: '#f5c400' },
+  },
+
   // Los integrantes son los admins de Firebase (members con role "admin"); los vendedores no.
   // Activos financiados por un integrante (partner = id del admin). asset: 'printer:printer' | 'printer:printer2' |
   // 'material:PLA' … Se llenará desde la sección de inventario más adelante.
@@ -205,7 +219,7 @@ export function mergeConfig(base, override) {
 // Listas que el administrador edita completas: reemplazan a las de por defecto (así un
 // elemento borrado no reaparece). Acepta el formato anterior (número suelto) de shipping y
 // paymentFees.
-export const LIST_KEYS = ['materials', 'packaging', 'shipping', 'paymentFees', 'supplies', 'clientTypes', 'categories', 'investments'];
+export const LIST_KEYS = ['materials', 'packaging', 'shipping', 'paymentFees', 'supplies', 'clientTypes', 'categories', 'colors', 'investments'];
 function normalizeList(key, list) {
   const out = {};
   for (const [id, v] of Object.entries(list)) {

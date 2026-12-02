@@ -528,3 +528,19 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
 @media (max-width: 960px) { .orders { padding: 16px; } }
 .ord-table td:nth-child(2) { min-width: 150px; }
 .ord-table td:nth-child(3) { white-space: nowrap; }
+
+/* ---------- colores de filamento ---------- */
+.colors { display: flex; flex-direction: column; gap: 6px; }
+.color-row { display: flex; align-items: center; gap: 8px; }
+.color-row select { flex: 1; min-width: 0; max-width: 260px; }
+.color-row .color-g { display: flex; align-items: center; gap: 4px; margin: 0; }
+.color-row .color-g input { width: 70px; padding: 6px; }
+.color-row .color-g span { margin: 0; font-size: .85rem; }
+.color-row .del { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: .95rem; padding: 2px 4px; }
+.color-row .del:hover { color: var(--bad); }
+.swatch.lg { display: inline-block; flex: none; width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--border);
+  background-image: linear-gradient(45deg, transparent 45%, var(--border) 45% 55%, transparent 55%); }
+.swatch.lg[style*="#"] { background-image: none; }
+.colors-box #colorAdd { margin-top: 8px; }
+.tag .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; border: 1px solid var(--border); vertical-align: 0; }
+.admin-list input[type=color] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }

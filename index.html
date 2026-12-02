@@ -109,6 +109,12 @@
         <h2 class="step" data-step="2" id="modelOptionsTitle" data-i18n="options"></h2>
         <form id="opts" class="opts" onsubmit="return false">
           <label><span data-i18n="material"></span><select id="material"></select></label>
+          <fieldset class="full colors-box" id="colorsBox">
+            <legend data-i18n="colorsTitle">Color</legend>
+            <div class="colors" id="colorsList"></div>
+            <button type="button" class="btn small ghost" id="colorAdd" data-i18n="addColor">+ Agregar color</button>
+            <p class="muted small" id="colorsHint" hidden data-i18n="colorsHint"></p>
+          </fieldset>
           <label><span data-i18n="quantity"></span><input type="number" id="quantity" value="1" min="1" step="1" inputmode="numeric"></label>
           <label><span data-i18n="finish"></span>
             <select id="finish">
@@ -219,6 +225,7 @@
       </div>
       <div class="history-filters">
         <select id="ordMonth" aria-label="Mes"></select>
+        <select id="ordColor" aria-label="Color"></select>
         <input type="search" id="ordSearch" data-i18n-placeholder="histSearch">
         <button type="button" class="btn small" id="ordRefresh" data-i18n="refresh">Actualizar</button>
       </div>
@@ -281,6 +288,7 @@
           <option value="po" data-i18n="st_po"></option>
           <option value="lost" data-i18n="st_lost"></option>
         </select>
+        <select id="histColor" aria-label="Color"></select>
         <input type="search" id="histSearch" data-i18n-placeholder="histSearch">
       </div>
     </div>
