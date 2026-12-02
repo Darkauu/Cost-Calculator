@@ -29,7 +29,7 @@ export function quoteRecord({ number, doc, quote, user, client = {}, category = 
     // Categoría de lo que se imprimió (Electrónica, Marketing, Geek…), para el panel de ventas.
     category: String(category || '').trim(),
     items: doc.items.map((l) => ({
-      name: l.name, material: l.job.material, finish: l.job.finish,
+      name: l.name, material: l.job.material, finish: l.job.finish, printer: l.job.printer || 'printer',
       quantity: l.qty, unit: r2(l.unit), pieces: r2(l.pieces), discount: l.discount || 0,
     })),
     prep: r2(doc.prep),

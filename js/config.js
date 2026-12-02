@@ -33,9 +33,9 @@ export const DEFAULT_CONFIG = {
 
   electricityPerKwh: 0.25,
 
-  // Gastos fijos del mes (internet, software, web, alquiler, contador). Se reparten entre las
-  // horas de máquina vendibles, igual que la meta mensual.
-  fixedCostsMonthly: 40,     // SUPUESTO
+  // Los gastos fijos del mes (internet, software, web, contador) ya no se suman al costo de la
+  // cotización: salen del fondo del negocio (fundPct del margen de cada PO, ver js/split.js).
+  fixedCostsMonthly: 0,
 
   // ITBMS (Panamá). Se suma al precio cuando se marca "Cobrar ITBMS"; no cuenta como ganancia.
   itbmsRate: 0.07,
@@ -167,6 +167,20 @@ export const DEFAULT_CONFIG = {
     timeCalibration: 1,
   },
 
+  // Reparto del margen de cada pedido (PO), en este orden: costos del pedido → fondo del
+  // negocio → recuperación de inversiones → integrantes en partes iguales. Ver js/split.js.
+  fundPct: 0.2,              // fondo del negocio: paga los gastos fijos de cada mes
+  recoveryPct: 0.15,         // de lo que queda, para quien financió un activo usado en la PO
+  financingPremium: 0.05,    // se recupera lo invertido + este %
+  partners: {
+    p1: { name: 'Alejandro' },
+    p2: { name: 'Socio 2' },
+    p3: { name: 'Socio 3' },
+  },
+  // Activos financiados por un integrante. asset: 'printer:printer' | 'printer:printer2' |
+  // 'material:PLA' … Se llenará desde la sección de inventario más adelante.
+  investments: {},
+
   // Historial en la nube: el bloque firebaseConfig de la app web de Firebase (no es secreto;
   // los datos los protegen las reglas de firestore.rules). null = sin nube.
   firebase: null,
@@ -195,7 +209,7 @@ export function mergeConfig(base, override) {
 // Listas que el administrador edita completas: reemplazan a las de por defecto (así un
 // elemento borrado no reaparece). Acepta el formato anterior (número suelto) de shipping y
 // paymentFees.
-export const LIST_KEYS = ['materials', 'packaging', 'shipping', 'paymentFees', 'supplies', 'clientTypes', 'categories'];
+export const LIST_KEYS = ['materials', 'packaging', 'shipping', 'paymentFees', 'supplies', 'clientTypes', 'categories', 'partners', 'investments'];
 function normalizeList(key, list) {
   const out = {};
   for (const [id, v] of Object.entries(list)) {
@@ -218,6 +232,7 @@ export async function loadConfig() {
     const local = localStorage.getItem(STORAGE_KEY);
     if (local) cfg = mergeConfig(cfg, JSON.parse(local));
   } catch { /* almacenamiento no disponible */ }
+  cfg.fixedCostsMonthly = 0; // ya no se cobra en la cotización (sale del fondo del negocio)
   return cfg;
 }
 

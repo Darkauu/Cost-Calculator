@@ -31,6 +31,10 @@
         <p class="muted" data-i18n="appSubtitle"></p>
       </div>
     </div>
+    <nav class="views hidden" id="viewNav" aria-label="Secciones">
+      <a href="#" data-view="quote" data-i18n="nav_quote">Cotizar</a>
+      <a href="#pedidos" data-view="orders" data-i18n="nav_orders">Pedidos</a>
+    </nav>
     <div class="topbar-actions">
       <div class="seg" role="group" aria-label="Idioma / Language">
         <button type="button" data-lang="es">ES</button>
@@ -204,6 +208,34 @@
         </div>
       </div>
     </section>
+  </main>
+
+  <!-- Pedidos: cotizaciones marcadas como PO y reparto del margen de cada una (js/split.js). -->
+  <main class="orders hidden" id="ordersView">
+    <div class="orders-head">
+      <div>
+        <h2 data-i18n="ordersTitle">Pedidos</h2>
+        <p class="muted small" id="ordersLead" data-i18n="ordersLead"></p>
+      </div>
+      <div class="history-filters">
+        <select id="ordMonth" aria-label="Mes"></select>
+        <input type="search" id="ordSearch" data-i18n-placeholder="histSearch">
+        <button type="button" class="btn small" id="ordRefresh" data-i18n="refresh">Actualizar</button>
+      </div>
+    </div>
+    <div class="hist-summary" id="ordSummary"></div>
+    <div class="ord-members" id="ordMembers"></div>
+    <div class="card ord-card">
+      <div class="hist-table-wrap"><table class="hist-table ord-table">
+        <thead id="ordHead"></thead><tbody id="ordBody"></tbody>
+      </table></div>
+      <p class="muted small" id="ordEmpty" hidden data-i18n="ordEmpty"></p>
+      <p class="muted small" id="ordNote"></p>
+    </div>
+    <div class="card ord-card" id="ordInvCard">
+      <h3 data-i18n="ordInvestments">Recuperación de inversiones</h3>
+      <div id="ordInv"></div>
+    </div>
   </main>
   <button type="button" class="price-bar" id="priceBar" hidden></button>
 

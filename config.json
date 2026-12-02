@@ -31,7 +31,7 @@
     "amsKw": 0
   },
   "electricityPerKwh": 0.25,
-  "fixedCostsMonthly": 40,
+  "fixedCostsMonthly": 0,
   "itbmsRate": 0.07,
   "laborPerHour": 6,
   "setupMinutes": 10,

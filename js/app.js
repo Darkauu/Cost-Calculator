@@ -5,6 +5,7 @@ import { computeOrder, machineRatePerHour, selectPrinter, hmsToHours, negotiated
 import { parseFile } from './parsers.js';
 import * as cloud from './cloud.js';
 import { quoteRecord, summarize, monthKey } from './records.js';
+import { allocate, totals } from './split.js';
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -413,7 +414,7 @@ function renderBreakdown(q) {
     [t('b_labor'), b.labor, `${Math.round(b.laborMinutes)} min`],
     [t('b_extras'), b.extras, ''],
     [t('b_risk'), b.risk, multi ? '' : pct(state.cfg.failureRiskByComplexity[q.complexity - 1])],
-  ].filter(([, v], i) => i < 3 || v > 0.004);
+  ].filter(([, v], i) => i < 2 || v > 0.004);
   const rec = q.tiers.recommended;
   const after = [];
   if (q.extras.packaging > 0.004) after.push([`${t('b_extrasTitle')}`, q.extras.packaging, `${t('b_supplies')} ${money(b.supplies)} · ${t('b_packaging')} ${money(b.packaging)}`]);
@@ -692,6 +693,8 @@ function setupCloud() {
     show('loginBtn', !user);
     show('userChip', !!user);
     show('historyBtn', !!member);
+    show('viewNav', !!member);
+    state.viewFromHash?.();
     $('saveBtn').classList.toggle('hidden', !member);
     $('userName').textContent = member ? member.name : (user?.email || '');
     if (error === 'notMember') toast(t('notMember', { email: user.email }), 9000);
@@ -842,13 +845,142 @@ async function sha256(text) {
   return null;
 }
 
+// ---------- Pedidos: POs y reparto del margen ----------
+// Vista "Pedidos" (#pedidos). El reparto se calcula sobre todas las PO en orden de fecha,
+// porque lo recuperado de cada inversión se acumula de un pedido al siguiente; el filtro de
+// mes solo cambia lo que se muestra.
+const poMonth = (po) => String(po.poDate || po.day || '').slice(0, 7);
+const assetLabel = (asset) => {
+  const [kind, key] = String(asset || '').split(':');
+  if (kind === 'printer') return state.cfg[key]?.name || key;
+  if (kind === 'material') return `${t('filament')} ${key}`;
+  return asset || '—';
+};
+
+function setView(view) {
+  const orders = view === 'orders' && !!state.member;
+  state.view = orders ? 'orders' : 'quote';
+  document.querySelector('main.layout').classList.toggle('hidden', orders);
+  $('priceBar').classList.toggle('hidden', orders);
+  $('ordersView').classList.toggle('hidden', !orders);
+  for (const a of document.querySelectorAll('#viewNav [data-view]')) {
+    if (a.dataset.view === state.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  if (orders) loadOrders();
+}
+
+async function loadOrders() {
+  $('ordBody').innerHTML = `<tr><td class="muted">${t('loading')}</td></tr>`;
+  try { state.ord = await cloud.listPOs(); } catch (e) {
+    cloudFail(e); state.ord = { rows: [], privs: null };
+  }
+  renderOrders();
+}
+
+function renderOrders() {
+  const { rows, privs } = state.ord || { rows: [], privs: null };
+  const admin = !!privs;
+  const res = allocate(rows, privs || {}, state.cfg);
+  // Meses con PO, del más reciente al más antiguo.
+  const months = [...new Set(res.orders.map((o) => poMonth(o.po)).filter(Boolean))].sort().reverse();
+  const sel = $('ordMonth');
+  const prev = sel.value || monthKey();
+  sel.innerHTML = [`<option value="all">${esc(t('ordAllMonths'))}</option>`,
+    ...[...new Set([monthKey(), ...months])].sort().reverse().map((m) => `<option value="${m}">${m}</option>`)].join('');
+  sel.value = [...sel.options].some((o) => o.value === prev) ? prev : 'all';
+  const month = sel.value;
+  const q = $('ordSearch').value.trim().toLowerCase();
+  const list = res.orders.filter((o) => (month === 'all' || poMonth(o.po) === month)
+    && (!q || [o.number, o.po.client?.name, o.po.client?.type, o.po.category].join(' ').toLowerCase().includes(q)));
+  const tt = totals(list, res.partners);
+  const card = (label, value, sub = '', cls = '') => `<div class="hs ${cls}"><span class="muted small">${label}</span><b>${value}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`;
+  const membersSum = Object.values(tt.members).reduce((a, m) => a + m.share, 0);
+  $('ordSummary').innerHTML = admin ? [
+    card(t('ord_count'), tt.count, t('ord_sales', { v: money(tt.sales) })),
+    card(t('ord_costs'), money(tt.costs)),
+    card(t('ord_margin'), money(tt.margin)),
+    card(t('ord_fund'), money(tt.fund), pct(state.cfg.fundPct ?? 0.2), 'hs-fund'),
+    card(t('ord_recovery'), money(tt.recovery)),
+    card(t('ord_members'), money(membersSum)),
+  ].join('') : [card(t('ord_count'), tt.count), card(t('ord_salesTitle'), money(tt.sales))].join('');
+  $('ordMembers').innerHTML = admin ? res.partners.map((p) => {
+    const m = tt.members[p.id];
+    return `<div class="ord-member"><span class="who">${esc(p.name)}</span><b>${money(m.total)}</b>
+      <span class="sub">${t('ord_memberSub', { share: money(m.share), rec: money(m.recovery) })}</span></div>`;
+  }).join('') : '';
+
+  const partnerCols = admin ? res.partners.map((p) => `<th class="num">${esc(p.name)}</th>`).join('') : '';
+  $('ordHead').innerHTML = `<tr><th>${t('h_number')}</th><th>${t('h_client')}</th><th>${t('h_poDate')}</th><th class="num">${t('h_final')}</th>${admin
+    ? `<th class="num">${t('ord_costs')}</th><th class="num">${t('ord_margin')}</th><th class="num">${t('ord_fund')}</th><th class="num">${t('ord_recovery')}</th>${partnerCols}` : ''}</tr>`;
+  const name = (id) => res.partners.find((p) => p.id === id)?.name || id;
+  $('ordBody').innerHTML = list.map((o) => {
+    const c = o.po.client || {};
+    const items = (o.po.items || []).map((i) => `${i.quantity}× ${i.name}`).join(', ');
+    let cells = '';
+    if (admin) {
+      const none = !o.hasCosts;
+      const rec = o.recovery.length
+        ? o.recovery.map((r) => `<span class="rec">${money(r.amount)} <span class="muted small">${esc(name(r.partner))}</span></span>`).join('')
+        : '—';
+      cells = none
+        ? `<td class="muted small" colspan="${4 + res.partners.length}">${t('ord_noCosts')}</td>`
+        : `<td class="num">${money(o.costs)}</td><td class="num">${money(o.margin)}</td><td class="num fund">${money(o.fund)}</td><td class="num">${rec}</td>${res.partners.map((p) => `<td class="num">${money(o.shares[p.id] || 0)}</td>`).join('')}`;
+    }
+    return `<tr class="${admin && o.hasCosts && o.margin <= 0 ? 'loss' : ''}">
+      <td><b>#${esc(o.number)}</b></td>
+      <td>${esc(c.name || '—')}${c.type || o.po.category ? `<br><span class="tags">${[c.type, o.po.category].filter(Boolean).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</span>` : ''}<br><span class="muted small">${esc(items)}</span></td>
+      <td>${esc(o.po.poDate || o.po.day || '')}</td>
+      <td class="num">${money(o.price)}</td>${cells}</tr>`;
+  }).join('');
+  $('ordEmpty').hidden = list.length > 0;
+  $('ordNote').textContent = admin ? t('ord_rule', { fund: pct(state.cfg.fundPct ?? 0.2), rec: pct(state.cfg.recoveryPct ?? 0.15) }) : t('ord_adminOnly');
+
+  // Inversiones: avance acumulado con todas las PO (no solo las del mes).
+  $('ordInvCard').hidden = !admin;
+  $('ordInv').innerHTML = res.investments.length ? res.investments.map((i) => {
+    const done = i.recovered >= i.target - 0.004;
+    const w = i.target > 0 ? Math.min(100, (i.recovered / i.target) * 100) : 100;
+    return `<div class="inv-row ${done ? 'done' : ''}">
+      <div><b>${esc(i.name)}</b> <span class="muted small">· ${esc(name(i.partner))} · ${esc(assetLabel(i.asset))}</span></div>
+      <div class="amt">${money(i.recovered)} / ${money(i.target)}</div>
+      <div class="inv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(w)}"><span style="width:${w}%"></span></div>
+      <div class="muted small">${done ? t('inv_done') : t('inv_left', { v: money(i.target - i.recovered) })}</div>
+    </div>`;
+  }).join('') : `<p class="muted small">${t('inv_empty')}</p>`;
+}
+
+function setupOrders() {
+  const fromHash = () => setView(location.hash === '#pedidos' ? 'orders' : 'quote');
+  window.addEventListener('hashchange', fromHash);
+  $('viewNav').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-view]');
+    if (!a) return;
+    e.preventDefault();
+    if (a.dataset.view === 'orders') location.hash = 'pedidos';
+    else history.pushState(null, '', location.pathname + location.search);
+    fromHash();
+  });
+  $('ordMonth').addEventListener('change', renderOrders);
+  $('ordSearch').addEventListener('input', renderOrders);
+  $('ordRefresh').addEventListener('click', loadOrders);
+  state.viewFromHash = fromHash;
+}
+
 const ADMIN_SECTIONS = [
   ['sec_printer', [['printer.name', 'text'], ['printer.priceUsd'], ['printer.lifeHours'], ['printer.powerKw'], ['printer.amsKw'], ['printer.maintenancePerHour']]],
   ['sec_printer2', [['printer2.name', 'text'], ['printer2.priceUsd'], ['printer2.lifeHours'], ['printer2.powerKw'], ['printer2.amsKw'], ['printer2.maintenancePerHour']]],
-  ['sec_costs', [['electricityPerKwh'], ['laborPerHour'], ['setupMinutes'], ['fixedCostsMonthly'], ['itbmsRate', 'pct']]],
+  ['sec_costs', [['electricityPerKwh'], ['laborPerHour'], ['setupMinutes'], ['itbmsRate', 'pct']]],
   ['sec_pricing', [['monthlyProfitGoal'], ['sellableHoursPerMonth'], ['minOrderPrice'], ['minMargin', 'pct'], ['premiumMultiplier'], ['urgencyMultiplier'], ['roundingStep'], ['marketMaxPerGram']]],
   ['sec_complexity', [['marginByComplexity', 'pctlist'], ['failureRiskByComplexity', 'pctlist'], ['postMinutesByComplexity', 'list']]],
   ['sec_estimation', [['estimation.infill', 'pct'], ['estimation.massCalibration'], ['estimation.timeCalibration']]],
+  ['sec_split', [['fundPct', 'pct'], ['recoveryPct', 'pct'], ['financingPremium', 'pct']]],
+];
+// Opciones de los selectores de las inversiones: integrantes y activos (impresoras y filamentos).
+const partnerOptions = () => Object.entries(state.cfg.partners || {}).map(([id, p]) => [id, p.name || id]);
+const assetOptions = () => [
+  ['printer:printer', state.cfg.printer?.name || 'Impresora 1'],
+  ...(state.cfg.printer2 ? [['printer:printer2', state.cfg.printer2.name || 'Impresora 2']] : []),
+  ...Object.keys(state.cfg.materials || {}).map((m) => [`material:${m}`, `${t('filament')} ${m}`]),
 ];
 // Listas que el administrador puede ampliar o recortar: filamentos, insumos, packaging,
 // envíos y métodos de pago. Cada fila es un elemento; "Agregar" crea una fila vacía.
@@ -860,11 +992,19 @@ const ADMIN_LISTS = [
   { key: 'clientTypes', title: 'sec_clientTypes', fields: [], blank: {} },
   { key: 'categories', title: 'sec_categories', fields: [], blank: {} },
   { key: 'paymentFees', title: 'sec_payments', fields: [['pct', 'pct', 'col_pct']], blank: { pct: 0 } },
+  { key: 'partners', title: 'sec_partners', fields: [], blank: {} },
+  { key: 'investments', title: 'sec_investments', help: 'investmentsHelp', fields: [['partner', 'select', 'col_partner', partnerOptions], ['asset', 'select', 'col_asset', assetOptions], ['amount', 'num', 'col_amount']], blank: { amount: 0 } },
 ];
 
 function listRow(spec, id, v) {
   const name = spec.nameIsKey ? id : (v.name ?? '');
-  const cells = spec.fields.map(([f, type]) => {
+  const cells = spec.fields.map(([f, type, , opts]) => {
+    if (type === 'select') {
+      const list = opts();
+      const cur = v[f] ?? '';
+      const extra = cur && !list.some(([k]) => k === cur) ? [[cur, cur]] : [];
+      return `<td><select data-f="${f}" data-type="select">${[...list, ...extra].map(([k, l]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>`;
+    }
     const raw = v[f] ?? 0;
     const shown = type === 'pct' ? +(raw * 100).toFixed(3) : raw;
     return `<td><input type="number" step="any" data-f="${f}" data-type="${type}" value="${esc(shown)}"></td>`;
@@ -873,7 +1013,7 @@ function listRow(spec, id, v) {
 }
 
 function listEditor(spec, list) {
-  return `<div class="admin-sec" data-list="${spec.key}"><h3>${t(spec.title)}</h3>
+  return `<div class="admin-sec" data-list="${spec.key}"><h3>${t(spec.title)}</h3>${spec.help ? `<p class="muted small">${t(spec.help)}</p>` : ''}
     <div class="admin-list-wrap"><table class="admin-list"><thead><tr><th>${t('col_name')}</th>${spec.fields.map(([, , l]) => `<th>${t(l)}</th>`).join('')}<th></th></tr></thead>
     <tbody>${Object.entries(list).map(([id, v]) => listRow(spec, id, v)).join('')}</tbody></table></div>
     <button type="button" class="btn small" data-add="${spec.key}">${t('addItem')}</button></div>`;
@@ -895,6 +1035,7 @@ function collectLists(cfg) {
       while (out[id]) id += '-2';
       const prev = (cfg[spec.key] || {})[tr.dataset.id] || {};
       const item = spec.nameIsKey ? { ...prev } : { ...prev, name };
+      for (const el of tr.querySelectorAll('select[data-f]')) item[el.dataset.f] = el.value;
       for (const el of tr.querySelectorAll('input[data-f]:not([data-f=name])')) {
         let v = parseFloat(el.value);
         if (!Number.isFinite(v)) v = 0;
@@ -936,6 +1077,7 @@ const ICONS = {
   shipping: '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/>',
   clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2 .8 3.2 2.6 3.5 5.2"/>',
   payments: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  split: '<path d="M12 3v18M12 12l7-5M12 12l-7-5"/><circle cx="12" cy="20" r="1.5"/>',
   cloud: '<path d="M7 18a4 4 0 01-.6-7.96A6 6 0 0118 9a4.5 4.5 0 01-.5 9z"/>',
   security: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
 };
@@ -952,6 +1094,7 @@ const ADMIN_TABS = [
   { id: 'shipping', icon: 'shipping', title: 'tab_shipping', lists: ['shipping'] },
   { id: 'payments', icon: 'payments', title: 'tab_payments', lists: ['paymentFees'] },
   { id: 'clients', icon: 'clients', title: 'tab_clients', lists: ['clientTypes', 'categories'] },
+  { id: 'split', icon: 'split', title: 'tab_split', secs: ['sec_split'], lists: ['partners', 'investments'] },
   { id: 'cloud', icon: 'cloud', title: 'tab_cloud', cloud: true },
   { id: 'security', icon: 'security', title: 'tab_security', extra: true },
 ];
@@ -975,7 +1118,7 @@ function adminSection(sec, fields, cfg) {
   const info = (label, v) => `<p class="admin-info muted">${t(label)}: <b>${money(v)}${t('perHour')}</b></p>`;
   if (sec === 'sec_printer') html += info('machineRate', machineRatePerHour(cfg, cfg.printer, cfg.materials.PLA));
   if (sec === 'sec_printer2') html += info('machineRate', machineRatePerHour(cfg, cfg.printer2, cfg.materials.PLA));
-  if (sec === 'sec_costs') html += info('overheadPerHour', (cfg.fixedCostsMonthly || 0) / Math.max(1, cfg.sellableHoursPerMonth));
+  if (sec === 'sec_split') html += `<p class="muted small">${t('splitHelp')}</p>`;
   if (sec === 'sec_pricing') html += info('goalPerHour', cfg.monthlyProfitGoal / Math.max(1, cfg.sellableHoursPerMonth));
   return html + '</div>';
 }
@@ -1073,6 +1216,7 @@ function setupAdmin() {
       fillMaterials();
       renderAdmin();
       recompute();
+      if (state.view === 'orders') renderOrders();
       toast(t('saved'));
     } catch (err) { toast(err.message); }
   });
@@ -1156,6 +1300,7 @@ function refreshLanguage() {
   fillPrinterAndShipping();
   for (const b of document.querySelectorAll('[data-lang]')) b.classList.toggle('active', b.dataset.lang === getLang());
   if (state.admin && $('adminDialog').open) renderAdmin();
+  if (state.view === 'orders') renderOrders();
   recompute();
 }
 
@@ -1239,6 +1384,7 @@ async function init() {
     if (saved && no && saved !== no) toast(t('numberChanged', { no: saved }), 6000);
   });
   setupHistory();
+  setupOrders();
   setupCloud();
   // El título de la pestaña es el nombre sugerido del PDF; se restaura al terminar.
   const appTitle = document.title;

@@ -19,7 +19,7 @@ Es una página estática: no tiene servidor ni instalación, y el archivo del cl
 3. Cotiza el precio **Recomendado**. Si el cliente negocia, escribe el precio en "Precio negociado" para ver el semáforo:
    - 🟢 margen saludable · 🟡 margen bajo · 🔴 requiere aprobación (por debajo del margen mínimo).
    - El precio negociado es el **total de la orden** (sin ITBMS). Al llenarlo, la cotización y el PDF usan ese total: cada pieza vale total ÷ piezas totales, sin descuentos ni líneas de preparación, packaging o envío (van dentro del total). El margen y la ganancia de la orden solo se ven en pantalla y en el historial, no en la cotización.
-4. **Desglose del precio:** debajo de los precios se ve en qué se va cada dólar (filamento, máquina, gastos fijos, riesgo, mano de obra, insumos, packaging, envío, comisión, ganancia e ITBMS) con barras y el margen. Se puede ver para el mínimo, el recomendado, el premium o el precio negociado.
+4. **Desglose del precio:** debajo de los precios se ve en qué se va cada dólar (filamento, máquina, riesgo, mano de obra, insumos, packaging, envío, comisión, ganancia e ITBMS) con barras y el margen. Se puede ver para el mínimo, el recomendado, el premium o el precio negociado.
 5. Usa "Copiar cotización" para WhatsApp o correo, o "Imprimir / PDF".
    - El PDF se titula **Cotización de Vertex Studio #AAAAMMDDxxxx**: la fecha más 4 cifras al azar que no se repiten el mismo día en ese navegador. El número cambia cuando cambia la cotización. Ya no salen el título de la pestaña ni la dirección del sitio en los bordes de la página.
 
@@ -28,7 +28,7 @@ En el visor 3D, las caras en naranja necesitan soporte.
 ## Cómo se calcula el precio
 
 ```
-Por pieza   = material + máquina + gastos fijos + postproceso + acabado + riesgo   (tiempo de impresión de UNA pieza)
+Por pieza   = material + máquina + postproceso + acabado + riesgo   (tiempo de impresión de UNA pieza)
               + ganancia (la MAYOR entre el margen objetivo por complejidad y la meta mensual por hora)
               → el precio por pieza (y por gramo) es el mismo para 1 o 9 piezas; solo baja con
                 el descuento por cantidad (10+ → 5 %, 25+ → 10 %, 50+ → 15 %)
@@ -58,22 +58,33 @@ Ejemplos con la configuración inicial (PLA, P2S, datos exactos):
 
 | Pieza | Costo | Mínimo | Recomendado | Premium |
 |---|---|---|---|---|
-| 15 g · 0.7 h · simple | $1.94 | $5.00 | $5.00 | $6.00 |
-| 50 g · 2 h · simple | $3.70 | $6.00 | $9.50 | $11.50 |
-| 120 g · 5 h · media | $7.54 | $12.00 | $22.00 | $26.00 |
-| 300 g · 14 h · compleja | $18.15 | $28.00 | $57.00 | $68.50 |
+| 15 g · 0.7 h · simple | $1.88 | $5.00 | $5.00 | $6.00 |
+| 50 g · 2 h · simple | $3.37 | $5.50 | $10.00 | $12.00 |
+| 120 g · 5 h · media | $7.27 | $11.50 | $22.00 | $26.00 |
+| 300 g · 14 h · compleja | $17.11 | $26.50 | $54.50 | $65.50 |
 
-(Sin packaging ni envío, pago en efectivo. Incluye $0.33/h de gastos fijos.)
+(Sin packaging ni envío, pago en efectivo. Los gastos fijos del mes no se suman a la cotización: se pagan del fondo del negocio, ver Pedidos.)
 
 ## Historial y PO (nube)
 
 Con Firebase configurado, arriba a la derecha aparece **Iniciar sesión** (cuenta de Google). La cotización solo se guarda al pulsar **Guardar en historial** (copiar o imprimir no guardan, para poder hacer vistas previas), con su número, el cliente (nombre, contacto y tipo: Individual, Empresa…), la categoría de lo impreso (Electrónica, Marketing, Geek…) y el vendedor. El tipo y la categoría se eligen de una lista (Administración → Clientes) o se escriben nuevos; servirán para separar los ingresos en el panel de ventas. En **Historial** se filtra por mes, estado o cliente, y cada cotización se marca como **PO** (precio final pagado y fecha) o **Perdida**. Un admin puede borrar cotizaciones (🗑, con confirmación). El resumen muestra cotizaciones, PO, conversión, ventas y, para el admin, la ganancia real contra la meta mensual. Configuración paso a paso: [docs/FIREBASE.md](docs/FIREBASE.md).
 
+## Pedidos y reparto del margen
+
+Con sesión iniciada, arriba aparece **Cotizar | Pedidos**. Pedidos lista las cotizaciones marcadas como PO (filtro por mes o todos) y, para el admin, cómo se reparte el margen de cada una, en este orden:
+
+1. **Costos del pedido:** los que se guardaron al cotizar (filamento, luz, desgaste, mano de obra, riesgo, insumos, packaging, envío y comisión de pago). Margen = precio final pagado − todo eso.
+2. **Fondo del negocio (20 % del margen):** de ahí salen los pagos fijos de cada mes.
+3. **Recuperación de inversión (15 % de lo que queda):** solo si la PO usó una impresora o un filamento que financió un integrante y aún no está pagado; va a esa persona hasta llegar a lo invertido + 5 %. Si la PO usó varios activos financiados, el 15 % se reparte entre ellos. Ya pagado, el paso se omite.
+4. **Integrantes:** lo que queda, en partes iguales.
+
+Los porcentajes, los integrantes y las inversiones (nombre, integrante, activo y monto) se editan en Administración → Reparto. Lo recuperado se calcula con todas las PO en orden de fecha. El cálculo está en `js/split.js`.
+
 ## Administración
 
 Botón **Administración** → PIN (por defecto **`1234`**, cámbialo en *PIN y avanzado*). El panel está dividido en secciones con ícono: Impresoras, Costos de operación, Precios y metas, Complejidad y estimación, Filamentos, Insumos, Packaging, Envíos, Métodos de pago y PIN y avanzado.
 
-Ahí se editan las dos impresoras, la electricidad, los gastos fijos, el ITBMS, el packaging, los costos de envío, las comisiones de pago, la mano de obra, la meta mensual, los márgenes, los costos por kg de cada material y la calibración. Los cambios se guardan en ese navegador. **Para que todo el equipo use los mismos valores**, pulsa *Exportar config.json* y sube ese archivo a la raíz del repositorio. La app lo carga automáticamente.
+Ahí se editan las dos impresoras, la electricidad, el ITBMS, el packaging, los costos de envío, las comisiones de pago, la mano de obra, la meta mensual, los márgenes, los costos por kg de cada material y la calibración, y el reparto de los pedidos (porcentajes, integrantes e inversiones). Los cambios se guardan en ese navegador. **Para que todo el equipo use los mismos valores**, pulsa *Exportar config.json* y sube ese archivo a la raíz del repositorio. La app lo carga automáticamente.
 
 Las listas de **filamentos, insumos, packaging, envíos y métodos de pago** se editan como tablas: *Agregar* crea una fila nueva y ✕ la quita.
 
@@ -97,7 +108,7 @@ Con el panel desbloqueado se ve además el detalle de tarifas (costo por hora, m
 | Riesgo de fallos | 6 % · 8 % · 10 % · 14 % · 18 % según complejidad | hoja de costos (10 % en complejidad media) |
 | Precio H2C | $2,400 | supuesto (sin módulo láser) |
 | Vida útil / consumo H2C | 10000 h · según el material (PLA 0.20 · PETG 0.193 · ABS 0.30 · ASA 0.32 · TPU 0.16 kW) | hoja de costos |
-| Gastos fijos al mes | $40 | supuesto (internet, software, web, contador) |
+| Gastos fijos al mes | $0 en la cotización | se pagan del fondo del negocio (20 % del margen de cada PO) |
 | Packaging básico | $0.18/u + $0.10/pedido | supuesto (bolsa + sticker; tarjeta) |
 | Packaging regalo | $0.85/u + $0.25/pedido | supuesto (caja kraft) |
 | Envío | $0 · $4 · $7 · $6 | supuesto (retiro, ciudad, Oeste/Este, interior) |
@@ -133,6 +144,9 @@ index.html        interfaz
 css/styles.css    estilos (tema claro/oscuro automático)
 js/config.js      valores por defecto y carga de configuración
 js/pricing.js     motor de precios (funciones puras)
+js/split.js       reparto del margen de cada PO (funciones puras)
+js/records.js     registros del historial y resumen del mes
+js/cloud.js       Firebase: sesión, historial y PO
 js/geometry.js    análisis de malla, complejidad y estimación de peso/tiempo
 js/parsers.js     STL, OBJ, 3MF (Bambu Studio) y G-code
 js/viewer.js      visor 3D (three.js)

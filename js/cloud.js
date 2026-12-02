@@ -100,6 +100,19 @@ export async function listQuotes(month) {
   const snap = await fb.getDocs(fb.query(fb.collection(db, 'quotes'), fb.where('month', '==', month)));
   const rows = snap.docs.map((d) => d.data());
   rows.sort((a, b) => (b.number > a.number ? 1 : -1));
+  return { rows, privs: await privsFor(rows) };
+}
+
+// Todas las cotizaciones marcadas como PO (de cualquier mes), para el panel de Pedidos.
+// El reparto necesita el historial completo: lo recuperado de cada inversión se acumula.
+export async function listPOs() {
+  const snap = await fb.getDocs(fb.query(fb.collection(db, 'quotes'), fb.where('status', '==', 'po')));
+  const rows = snap.docs.map((d) => d.data());
+  return { rows, privs: await privsFor(rows) };
+}
+
+// Costos guardados de cada registro (solo admin; las reglas no dejan leerlos a los vendedores).
+async function privsFor(rows) {
   let privs = null;
   if (isAdmin()) {
     privs = {};
@@ -108,7 +121,7 @@ export async function listQuotes(month) {
       if (p.exists()) privs[r.number] = p.data();
     }));
   }
-  return { rows, privs };
+  return privs;
 }
 
 // Borra una cotización y sus costos (solo admin; las reglas lo exigen).
