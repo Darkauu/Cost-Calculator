@@ -28,6 +28,7 @@ for (const k of ['fileName', 'positions', 'sliced', 'analysis', 'notices']) {
 const locale = () => (getLang() === 'es' ? 'es-US' : 'en-US');
 const money = (v) => new Intl.NumberFormat(locale(), { style: 'currency', currency: state.cfg.currency }).format(v);
 const num = (v, d = 1) => new Intl.NumberFormat(locale(), { maximumFractionDigits: d, minimumFractionDigits: d }).format(v);
+const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 const pct = (v) => `${Math.round(v * 100)}%`;
 function duration(h) {
   const total = Math.round(h * 60);
@@ -62,6 +63,7 @@ function newItem(from) {
     id: nextId++, fileName: null, positions: null, sliced: null, analysis: null, notices: [],
     form: {
       material: from?.form.material || mats[0], quantity: 1, finish: 'none', perFile: 1,
+      colors: [{ name: '', grams: 0 }],
       printer: from?.form.printer || 'printer', complexity: 'auto', quality: 'standard',
       suppliesOther: 0, supplies: {}, manualOpen: false, grams: 0, h: 0, m: 0, s: 0, ph: 0, pm: 0, ps: 0,
     },
@@ -74,6 +76,11 @@ function readForm() {
   const n = (id) => Math.max(0, parseFloat($(id).value) || 0);
   return {
     material: $('material').value,
+    colors: [...document.querySelectorAll('#colorsList [data-color-row]')].map((row) => ({
+      ...(row.dataset.material ? { material: row.dataset.material } : {}),
+      name: row.querySelector('[data-color]').value,
+      grams: Math.max(0, parseFloat(row.querySelector('[data-color-g]').value) || 0),
+    })),
     quantity: Math.max(1, parseInt($('quantity').value, 10) || 1),
     finish: $('finish').value,
     perFile: Math.max(1, parseInt($('perFile').value, 10) || 1),
@@ -93,6 +100,7 @@ function loadForm(it) {
   const f = it.form;
   const mats = Object.keys(state.cfg.materials);
   $('material').value = state.cfg.materials[f.material] ? f.material : mats[0];
+  renderColors(f.colors);
   $('quantity').value = f.quantity;
   $('finish').value = f.finish;
   $('perFile').value = f.perFile;
@@ -153,7 +161,7 @@ function jobFor(it) {
     return null;
   }
   return {
-    material, quality: f.quality, quantity: f.quantity, finish: f.finish, complexity: level,
+    material, quality: f.quality, quantity: f.quantity, finish: f.finish, complexity: level, colors: f.colors,
     printer: f.printer, suppliesPerUnit: f.suppliesOther, supplies: f.supplies,
     grams, hours, prepHours, exact, source, estimate,
   };
@@ -197,7 +205,8 @@ function renderModels() {
     const k = state.entries.findIndex((e) => e.item === it);
     const f = it.form;
     const line = q && k >= 0 ? itemLine(k) : null;
-    const meta = `${f.quantity} × ${f.material} · ${t(`finish_${f.finish}`)}${line ? ` · ${money(line.unit)} ${t('perUnit')}` : ''}`;
+    const cols = (f.colors || []).map((c) => c.name).filter(Boolean).join(' + ');
+    const meta = `${f.quantity} × ${f.material}${cols ? ` ${cols}` : ''} · ${t(`finish_${f.finish}`)}${line ? ` · ${money(line.unit)} ${t('perUnit')}` : ''}`;
     const sub = line ? money(line.total) : t('noData');
     return `<li class="${i === state.active ? 'active' : ''}">
       <button type="button" class="model-sel" data-sel="${i}" aria-pressed="${i === state.active}">
@@ -462,10 +471,10 @@ async function handleFile(file, item = cur()) {
     // Datos del laminado: material y multicolor automáticos
     if (item.sliced) {
       const fils = item.sliced.filaments || [];
-      const type = fils[0]?.type?.toUpperCase();
-      const match = type && Object.keys(state.cfg.materials).find((m) => type === m.toUpperCase())
-        || (type && Object.keys(state.cfg.materials).find((m) => type.startsWith(m.toUpperCase())));
+      const match = materialFromType(fils[0]?.type);
       if (match) { item.form.material = match; item.notices.push(['w_materialFromFile', { m: match }]); }
+      const cols = colorsFromFile(fils);
+      if (cols.length) { item.form.colors = cols; item.notices.push(['w_colorsFromFile', { c: cols.map((c) => c.name).join(', ') }]); }
       if (fils.length > 1) { item.form.finish = 'multicolor'; item.notices.push(['w_multicolor', { n: fils.length }]); }
     }
     if (!item.analysis && item.form.complexity === 'auto') item.notices.push(['w_noGeometry']);
@@ -737,14 +746,31 @@ async function saveCurrent({ silent = false } = {}) {
   }
 }
 
+// Colores usados en una cotización guardada (de los filamentos de cada modelo).
+const recColors = (r) => [...new Set((r.items || []).flatMap((i) => (i.filaments || []).map((f) => f.color)).filter(Boolean))];
+const colorTag = (c) => `<span class="tag"><span class="swatch" style="background:${esc(colorHex(c) || 'transparent')}"></span>${esc(c)}</span>`;
+function fillColorFilter(id, rows) {
+  const el = $(id);
+  const prev = el.value;
+  const names = [...new Set([...Object.values(state.cfg.colors || {}).map((c) => c.name), ...rows.flatMap(recColors)])];
+  el.innerHTML = `<option value="">${esc(t('allColors'))}</option>` + names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  el.value = names.includes(prev) ? prev : '';
+}
+
+function tagsHtml(r) {
+  const tags = [r.client?.type, r.category].filter(Boolean).map((x) => `<span class="tag">${esc(x)}</span>`).concat(recColors(r).map(colorTag));
+  return tags.length ? `<br><span class="tags">${tags.join('')}</span>` : '';
+}
 const statusPill = (st) => `<span class="pill st-${st}">${t(`st_${st}`)}</span>`;
 
 function renderHistory() {
   const { rows, privs } = state.hist || { rows: [], privs: null };
   const st = $('histStatus').value;
+  fillColorFilter('histColor', rows);
+  const col = $('histColor').value;
   const q = $('histSearch').value.trim().toLowerCase();
-  const list = rows.filter((r) => (st === 'all' || r.status === st)
-    && (!q || [r.number, r.client?.name, r.client?.type, r.category, r.createdBy?.name].join(' ').toLowerCase().includes(q)));
+  const list = rows.filter((r) => (st === 'all' || r.status === st) && (!col || recColors(r).includes(col))
+    && (!q || [r.number, r.client?.name, r.client?.type, r.category, r.createdBy?.name, ...recColors(r)].join(' ').toLowerCase().includes(q)));
   const s = summarize(rows, privs);
   const goal = state.cfg.monthlyProfitGoal;
   const card = (label, value, sub = '') => `<div class="hs"><span class="muted small">${label}</span><b>${value}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`;
@@ -779,7 +805,7 @@ function renderHistory() {
     const items = r.items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
     return `<tr>
       <td><b>#${esc(r.number)}</b><br><span class="muted small">${esc(r.day)}</span></td>
-      <td>${esc(r.client?.name || '—')}${r.client?.type || r.category ? `<br><span class="tags">${[r.client?.type, r.category].filter(Boolean).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</span>` : ''}<br><span class="muted small">${esc(items)}</span></td>
+      <td>${esc(r.client?.name || '—')}${tagsHtml(r)}<br><span class="muted small">${esc(items)}</span></td>
       <td>${esc(r.createdBy?.name || '')}</td>
       <td class="num">${money(r.prices.recommended)}</td>
       <td>${statusPill(r.status)}${r.poDate ? `<br><span class="muted small">${esc(r.poDate)}</span>` : ''}</td>
@@ -806,6 +832,7 @@ function setupHistory() {
   $('closeHistory').addEventListener('click', () => $('historyDialog').close());
   $('histMonth').addEventListener('change', loadHistory);
   $('histStatus').addEventListener('change', renderHistory);
+  $('histColor').addEventListener('change', renderHistory);
   $('histSearch').addEventListener('input', renderHistory);
   $('histBody').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
@@ -898,9 +925,11 @@ function renderOrders() {
     ...[...new Set([monthKey(), ...months])].sort().reverse().map((m) => `<option value="${m}">${m}</option>`)].join('');
   sel.value = [...sel.options].some((o) => o.value === prev) ? prev : 'all';
   const month = sel.value;
+  fillColorFilter('ordColor', rows);
+  const col = $('ordColor').value;
   const q = $('ordSearch').value.trim().toLowerCase();
-  const list = res.orders.filter((o) => (month === 'all' || poMonth(o.po) === month)
-    && (!q || [o.number, o.po.client?.name, o.po.client?.type, o.po.category].join(' ').toLowerCase().includes(q)));
+  const list = res.orders.filter((o) => (month === 'all' || poMonth(o.po) === month) && (!col || recColors(o.po).includes(col))
+    && (!q || [o.number, o.po.client?.name, o.po.client?.type, o.po.category, ...recColors(o.po)].join(' ').toLowerCase().includes(q)));
   const tt = totals(list, res.partners);
   const card = (label, value, sub = '', cls = '') => `<div class="hs ${cls}"><span class="muted small">${label}</span><b>${value}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`;
   const membersSum = Object.values(tt.members).reduce((a, m) => a + m.share, 0);
@@ -929,7 +958,7 @@ function renderOrders() {
     if (admin) {
       const none = !o.hasCosts;
       const rec = o.recovery.length
-        ? o.recovery.map((r) => `<span class="rec">${money(r.amount)} <span class="muted small">${esc(name(r.partner))}</span></span>`).join('')
+        ? o.recovery.map((r) => `<span class="rec">${money(r.amount)} <span class="muted small">${esc(name(r.partner))}${r.weight < 0.999 ? ` · ${pct(r.weight)}` : ''}</span></span>`).join('')
         : '—';
       cells = none
         ? `<td class="muted small" colspan="${4 + res.partners.length}">${t('ord_noCosts')}</td>`
@@ -937,7 +966,7 @@ function renderOrders() {
     }
     return `<tr class="${admin && o.hasCosts && o.margin <= 0 ? 'loss' : ''}">
       <td><b>#${esc(o.number)}</b></td>
-      <td>${esc(c.name || '—')}${c.type || o.po.category ? `<br><span class="tags">${[c.type, o.po.category].filter(Boolean).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</span>` : ''}<br><span class="muted small">${esc(items)}</span></td>
+      <td>${esc(c.name || '—')}${tagsHtml(o.po)}<br><span class="muted small">${esc(items)}</span></td>
       <td>${esc(o.po.poDate || o.po.day || '')}</td>
       <td class="num">${money(o.price)}</td>${cells}</tr>`;
   }).join('');
@@ -950,7 +979,7 @@ function renderOrders() {
     const done = i.recovered >= i.target - 0.004;
     const w = i.target > 0 ? Math.min(100, (i.recovered / i.target) * 100) : 100;
     return `<div class="inv-row ${done ? 'done' : ''}">
-      <div><b>${esc(i.name)}</b> <span class="muted small">· ${esc(name(i.partner))} · ${esc(assetLabel(i.asset))}</span></div>
+      <div><b>${esc(i.name)}</b> <span class="muted small">· ${esc(name(i.partner))} · ${esc(assetLabel(i.asset))}${i.color ? ` ${esc(i.color)}` : ''}</span></div>
       <div class="amt">${money(i.recovered)} / ${money(i.target)}</div>
       <div class="inv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(w)}"><span style="width:${w}%"></span></div>
       <div class="muted small">${done ? t('inv_done') : t('inv_left', { v: money(i.target - i.recovered) })}</div>
@@ -970,6 +999,7 @@ function setupOrders() {
     fromHash();
   });
   $('ordMonth').addEventListener('change', renderOrders);
+  $('ordColor').addEventListener('change', renderOrders);
   $('ordSearch').addEventListener('input', renderOrders);
   $('ordRefresh').addEventListener('click', loadOrders);
   state.viewFromHash = fromHash;
@@ -982,9 +1012,10 @@ const ADMIN_SECTIONS = [
   ['sec_pricing', [['monthlyProfitGoal'], ['sellableHoursPerMonth'], ['minOrderPrice'], ['minMargin', 'pct'], ['premiumMultiplier'], ['urgencyMultiplier'], ['roundingStep'], ['marketMaxPerGram']]],
   ['sec_complexity', [['marginByComplexity', 'pctlist'], ['failureRiskByComplexity', 'pctlist'], ['postMinutesByComplexity', 'list']]],
   ['sec_estimation', [['estimation.infill', 'pct'], ['estimation.massCalibration'], ['estimation.timeCalibration']]],
-  ['sec_split', [['fundPct', 'pct'], ['recoveryPct', 'pct'], ['financingPremium', 'pct']]],
+  ['sec_split', [['fundPct', 'pct'], ['recoveryPct', 'pct'], ['financingPremium', 'pct'], ['recoveryMode', 'mode']]],
 ];
 // Opciones de los selectores de las inversiones: integrantes y activos (impresoras y filamentos).
+const colorOptions = () => [['', t('anyColor')], ...Object.values(state.cfg.colors || {}).map((c) => [c.name, c.name])];
 const partnerOptions = () => (state.admins || []).map((a) => [a.id, a.name]);
 const assetOptions = () => [
   ['printer:printer', state.cfg.printer?.name || 'Impresora 1'],
@@ -998,10 +1029,11 @@ const ADMIN_LISTS = [
   { key: 'supplies', title: 'sec_supplies', fields: [['cost', 'num', 'col_costUnit']], blank: { cost: 0.1 } },
   { key: 'packaging', title: 'sec_packaging', fields: [['unit', 'num', 'col_perUnit'], ['order', 'num', 'col_perOrder']], blank: { unit: 0.2, order: 0 } },
   { key: 'shipping', title: 'sec_shipping', fields: [['cost', 'num', 'col_cost']], blank: { cost: 0 } },
+  { key: 'colors', title: 'sec_colors', help: 'colorsHelp', fields: [['hex', 'hex', 'col_swatch']], blank: { hex: '#cccccc' } },
   { key: 'clientTypes', title: 'sec_clientTypes', fields: [], blank: {} },
   { key: 'categories', title: 'sec_categories', fields: [], blank: {} },
   { key: 'paymentFees', title: 'sec_payments', fields: [['pct', 'pct', 'col_pct']], blank: { pct: 0 } },
-  { key: 'investments', title: 'sec_investments', help: 'investmentsHelp', fields: [['partner', 'select', 'col_partner', partnerOptions], ['asset', 'select', 'col_asset', assetOptions], ['amount', 'num', 'col_amount']], blank: { amount: 0 } },
+  { key: 'investments', title: 'sec_investments', help: 'investmentsHelp', fields: [['partner', 'select', 'col_partner', partnerOptions], ['asset', 'select', 'col_asset', assetOptions], ['color', 'select', 'col_color', colorOptions], ['amount', 'num', 'col_amount']], blank: { amount: 0 } },
 ];
 
 function listRow(spec, id, v) {
@@ -1013,6 +1045,7 @@ function listRow(spec, id, v) {
       const extra = cur && !list.some(([k]) => k === cur) ? [[cur, cur]] : [];
       return `<td><select data-f="${f}" data-type="select">${[...list, ...extra].map(([k, l]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>`;
     }
+    if (type === 'hex') return `<td><input type="color" data-f="${f}" data-type="hex" value="${esc(v[f] || '#cccccc')}"></td>`;
     const raw = v[f] ?? 0;
     const shown = type === 'pct' ? +(raw * 100).toFixed(3) : raw;
     return `<td><input type="number" step="any" data-f="${f}" data-type="${type}" value="${esc(shown)}"></td>`;
@@ -1043,8 +1076,8 @@ function collectLists(cfg) {
       while (out[id]) id += '-2';
       const prev = (cfg[spec.key] || {})[tr.dataset.id] || {};
       const item = spec.nameIsKey ? { ...prev } : { ...prev, name };
-      for (const el of tr.querySelectorAll('select[data-f]')) item[el.dataset.f] = el.value;
-      for (const el of tr.querySelectorAll('input[data-f]:not([data-f=name])')) {
+      for (const el of tr.querySelectorAll('select[data-f], input[data-type=hex]')) item[el.dataset.f] = el.value;
+      for (const el of tr.querySelectorAll('input[data-f]:not([data-f=name]):not([data-type=hex])')) {
         let v = parseFloat(el.value);
         if (!Number.isFinite(v)) v = 0;
         if (el.dataset.type === 'pct') v /= 100;
@@ -1096,7 +1129,7 @@ const ADMIN_TABS = [
   { id: 'costs', icon: 'costs', title: 'tab_costs', secs: ['sec_costs'] },
   { id: 'pricing', icon: 'pricing', title: 'tab_pricing', secs: ['sec_pricing'] },
   { id: 'complexity', icon: 'complexity', title: 'tab_complexity', secs: ['sec_complexity', 'sec_estimation'] },
-  { id: 'materials', icon: 'materials', title: 'sec_materials', lists: ['materials'] },
+  { id: 'materials', icon: 'materials', title: 'sec_materials', lists: ['materials', 'colors'] },
   { id: 'supplies', icon: 'supplies', title: 'sec_supplies', lists: ['supplies'] },
   { id: 'packaging', icon: 'packaging', title: 'tab_packaging', lists: ['packaging'] },
   { id: 'shipping', icon: 'shipping', title: 'tab_shipping', lists: ['shipping'] },
@@ -1109,12 +1142,15 @@ const ADMIN_TABS = [
 
 function adminSection(sec, fields, cfg) {
   let html = `<div class="admin-sec"><h3>${t(sec)}</h3>`;
-  const simple = fields.filter(([, type]) => !type || type === 'text' || type === 'pct');
+  const simple = fields.filter(([, type]) => !type || type === 'text' || type === 'pct' || type === 'mode');
   const lists = fields.filter(([, type]) => type === 'list' || type === 'pctlist');
   if (simple.length) {
     html += '<div class="admin-grid">' + simple.map(([path, type]) => {
       const v = getPath(cfg, path);
       const shown = type === 'pct' ? +(v * 100).toFixed(2) : v;
+      if (type === 'mode') {
+        return `<label class="full"><span>${t('f_' + path)}</span><select data-path="${path}" data-type="text">${['cost', 'grams', 'any'].map((m) => `<option value="${m}"${m === (v || 'cost') ? ' selected' : ''}>${esc(t('mode_' + m))}</option>`).join('')}</select></label>`;
+      }
       return `<label><span>${t('f_' + path.replaceAll('.', '_'))}</span><input data-path="${path}" data-type="${type || 'num'}" type="${type === 'text' ? 'text' : 'number'}" step="any" value="${esc(shown)}"></label>`;
     }).join('') + '</div>';
   }
@@ -1280,6 +1316,62 @@ function fillPrinterAndShipping() {
 }
 
 // Insumos del modelo: solo aparecen los que se agregan (así no queda un número puesto sin querer).
+// ---------- colores de filamento ----------
+const colorHex = (name) => Object.values(state.cfg.colors || {}).find((c) => c.name === name)?.hex || '';
+function hexRgb(h) {
+  const m = /^#?([0-9a-f]{6})/i.exec(String(h || ''));
+  return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null;
+}
+// El color de la lista más parecido al del archivo (Bambu guarda #RRGGBBAA).
+function nearestColor(hex) {
+  const rgb = hexRgb(hex);
+  const list = Object.values(state.cfg.colors || {});
+  if (!rgb || !list.length) return '';
+  let best = '', bd = Infinity;
+  for (const c of list) {
+    const o = hexRgb(c.hex);
+    if (!o) continue;
+    const d = (rgb[0] - o[0]) ** 2 * 0.3 + (rgb[1] - o[1]) ** 2 * 0.59 + (rgb[2] - o[2]) ** 2 * 0.11;
+    if (d < bd) { bd = d; best = c.name; }
+  }
+  return best;
+}
+// Material de la lista que corresponde al tipo de filamento del archivo ("PLA Basic" → PLA).
+function materialFromType(type) {
+  const T = String(type || '').toUpperCase();
+  const mats = Object.keys(state.cfg.materials);
+  return T && (mats.find((m) => T === m.toUpperCase()) || mats.find((m) => T.startsWith(m.toUpperCase()))) || '';
+}
+function colorsFromFile(fils) {
+  const out = [];
+  for (const f of fils || []) {
+    const name = nearestColor(f.color);
+    if (!name) continue;
+    const material = materialFromType(f.type);
+    const prev = out.find((c) => c.name === name && (c.material || '') === material);
+    if (prev) prev.grams = r2(prev.grams + f.grams); else out.push({ ...(material ? { material } : {}), name, grams: r2(f.grams) });
+  }
+  // Si todo es del mismo material, no hace falta guardarlo por color (usa el del modelo).
+  if (new Set(out.map((c) => c.material || '')).size === 1) for (const c of out) delete c.material;
+  return out;
+}
+function renderColors(list) {
+  const colors = Object.values(state.cfg.colors || {});
+  const rows = list?.length ? list : [{ name: '', grams: 0 }];
+  const multi = rows.length > 1;
+  $('colorsBox').hidden = !colors.length;
+  $('colorsList').innerHTML = rows.map((c, i) => {
+    const known = !c.name || colors.some((x) => x.name === c.name);
+    const opts = [`<option value="">${esc(t('pickColor'))}</option>`, ...colors.map((x) => `<option value="${esc(x.name)}"${x.name === c.name ? ' selected' : ''}>${esc(x.name)}</option>`),
+      ...(known ? [] : [`<option value="${esc(c.name)}" selected>${esc(c.name)}</option>`])].join('');
+    return `<div class="color-row" data-color-row${c.material ? ` data-material="${esc(c.material)}"` : ''}><span class="swatch lg" style="background:${esc(colorHex(c.name) || 'transparent')}"></span>${c.material ? `<span class="tag">${esc(c.material)}</span>` : ''}
+      <select data-color aria-label="${esc(t('color'))}">${opts}</select>
+      <label class="color-g"${multi ? '' : ' hidden'}><input type="number" min="0" step="any" value="${c.grams || ''}" data-color-g placeholder="0" aria-label="${esc(t('colorGrams'))}"><span>g</span></label>
+      ${multi ? `<button type="button" class="del" data-color-del="${i}" aria-label="${esc(t('remove'))}">✕</button>` : ''}</div>`;
+  }).join('');
+  $('colorsHint').hidden = !multi;
+}
+
 function renderSupplies(chosen) {
   const cat = state.cfg.supplies || {};
   const ids = Object.keys(chosen || {}).filter((id) => cat[id]);
@@ -1338,6 +1430,27 @@ async function init() {
     $('complexity').value = b.dataset.level;
     onItem();
   });
+  $('colorAdd').addEventListener('click', () => {
+    saveForm();
+    cur().form.colors = [...(cur().form.colors || []), { name: '', grams: 0 }];
+    // Dos o más colores = impresión multicolor (cambia el tiempo y la purga).
+    if (cur().form.colors.length > 1 && cur().form.finish === 'none') { cur().form.finish = 'multicolor'; $('finish').value = 'multicolor'; }
+    renderColors(cur().form.colors);
+    recompute();
+  });
+  $('colorsList').addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-color]');
+    if (sel) sel.parentElement.querySelector('.swatch').style.background = colorHex(sel.value) || 'transparent';
+  });
+  $('colorsList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-color-del]');
+    if (!b) return;
+    e.preventDefault();
+    saveForm();
+    cur().form.colors.splice(+b.dataset.colorDel, 1);
+    renderColors(cur().form.colors);
+    recompute();
+  });
   $('supplyAdd').addEventListener('change', (e) => {
     e.stopPropagation();
     const id = e.target.value;
@@ -1371,6 +1484,13 @@ async function init() {
     if (rm) { removeItem(+rm.dataset.rm); return; }
     const sel = e.target.closest('[data-sel]');
     if (sel && +sel.dataset.sel !== state.active) selectItem(+sel.dataset.sel);
+  });
+  // Al salir de un campo, el cambio vuelve a dibujar la lista de modelos entre el clic y su
+  // soltado, y el clic se pierde: se elige el modelo al presionar.
+  $('modelList').addEventListener('pointerdown', (e) => {
+    const sel = e.target.closest('[data-sel]');
+    if (!sel || e.button !== 0) return;
+    if (+sel.dataset.sel !== state.active) { e.preventDefault(); selectItem(+sel.dataset.sel); }
   });
   $('negotiated').addEventListener('input', () => {
     state.quoteNo = null; // la cotización cambió: se guarda y se imprime con número nuevo

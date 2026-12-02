@@ -69,13 +69,19 @@ Ejemplos con la configuración inicial (PLA, P2S, datos exactos):
 
 Con Firebase configurado, arriba a la derecha aparece **Iniciar sesión** (cuenta de Google). La cotización solo se guarda al pulsar **Guardar en historial** (copiar o imprimir no guardan, para poder hacer vistas previas), con su número, el cliente (nombre, contacto y tipo: Individual, Empresa…), la categoría de lo impreso (Electrónica, Marketing, Geek…) y el vendedor. El tipo y la categoría se eligen de una lista (Administración → Clientes) o se escriben nuevos; servirán para separar los ingresos en el panel de ventas. En **Historial** se filtra por mes, estado o cliente, y cada cotización se marca como **PO** (precio final pagado y fecha) o **Perdida**. Un admin puede borrar cotizaciones (🗑, con confirmación). El resumen muestra cotizaciones, PO, conversión, ventas y, para el admin, la ganancia real contra la meta mensual. Configuración paso a paso: [docs/FIREBASE.md](docs/FIREBASE.md).
 
+## Colores de filamento
+
+Cada modelo lleva su color (lista en Administración → Filamentos → Colores). Para multicolor se agregan varios colores con los gramos de cada uno; solo cuenta la proporción. Con un archivo laminado de Bambu Studio los colores y gramos se llenan solos, con el color de la lista más parecido al del archivo. Cada cotización guarda material, color y gramos de cada modelo, y Historial y Pedidos se filtran por color.
+
 ## Pedidos y reparto del margen
 
 Con sesión iniciada, arriba aparece **Cotizar | Pedidos**. Pedidos lista las cotizaciones marcadas como PO (filtro por mes o todos) y, para el admin, cómo se reparte el margen de cada una, en este orden:
 
 1. **Costos del pedido:** los que se guardaron al cotizar (filamento, luz, desgaste, mano de obra, riesgo, insumos, packaging, envío y comisión de pago). Margen = precio final pagado − todo eso.
 2. **Fondo del negocio (20 % del margen):** de ahí salen los pagos fijos de cada mes.
-3. **Recuperación de inversión (15 % de lo que queda):** solo si la PO usó una impresora o un filamento que financió un integrante y aún no está pagado; va a esa persona hasta llegar a lo invertido + 5 %. Si la PO usó varios activos financiados, el 15 % se reparte entre ellos. Ya pagado, el paso se omite.
+3. **Recuperación de inversión (15 % de lo que queda):** solo si la PO usó una impresora o un filamento que financió un integrante y aún no está pagado; va a esa persona hasta llegar a lo invertido + 5 %. Ya pagado, el paso se omite.
+   - Un filamento financiado es un material y, si se indica, un color (por ejemplo PLA Blanco). Cuenta la parte de la PO hecha con él, por **gramos × costo por kg** del material: 20 g de TPU pesan el doble que 20 g de PLA. Si la PO usó 30 % (por valor) de tu filamento, recibes el 30 % del 15 %.
+   - Una impresora financiada cuenta como uso completo. Si los activos usados suman más del 100 %, se reparten el 15 % en proporción.
 4. **Integrantes:** lo que queda, en partes iguales entre las personas con rol **admin** en Firebase (`members`). Los vendedores no entran en el reparto.
 
 Los porcentajes y las inversiones (nombre, integrante, activo y monto) se editan en Administración → Reparto. Para sumar un integrante, se le da rol admin en `members`. En config.json cada integrante se guarda con un código derivado de su correo, no con el correo. Lo recuperado se calcula con todas las PO en orden de fecha. El cálculo está en `js/split.js`.

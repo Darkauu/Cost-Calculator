@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quoteRecord, summarize, profitAt, monthKey } from '../js/records.js';
+import { lineFilaments, quoteRecord, summarize, profitAt, monthKey } from '../js/records.js';
 import { computeOrder } from '../js/pricing.js';
 import { DEFAULT_CONFIG as cfg } from '../js/config.js';
 
@@ -61,4 +61,10 @@ test('el registro guarda el tipo de cliente y la categoría (texto libre, sin es
   const { pub } = quoteRecord({ number: '202612010001', doc, quote, user: { email: 'a@b.c' }, client: { name: 'X', type: ' Empresa ' }, category: 'Llaveros NFC ' });
   assert.equal(pub.client.type, 'Empresa');
   assert.equal(pub.category, 'Llaveros NFC');
+});
+
+test('filamentos de una línea: proporción por color', () => {
+  assert.deepEqual(lineFilaments([], 'PLA', 100), [{ material: 'PLA', color: '', grams: 100 }]);
+  assert.deepEqual(lineFilaments([{ name: 'Blanco', grams: 3 }, { name: 'Negro', grams: 1 }], 'PLA', 100).map((f) => f.grams), [75, 25]);
+  assert.deepEqual(lineFilaments([{ name: 'Blanco' }, { name: 'Negro' }], 'PETG', 50).map((f) => [f.material, f.grams]), [['PETG', 25], ['PETG', 25]]);
 });

@@ -2,6 +2,18 @@
 // Sin dependencias de Firebase ni del DOM, para poder probarlo con node --test.
 
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+// Filamentos de una línea: reparte los gramos de la línea según los colores elegidos (los
+// gramos de cada color solo cuentan como proporción; sin gramos, partes iguales).
+export function lineFilaments(colors, material, totalGrams) {
+  const list = (colors || []).filter((c) => c && c.name);
+  if (!list.length) return [{ material, color: '', grams: r2(totalGrams) }];
+  const sum = list.reduce((a, c) => a + (Number(c.grams) || 0), 0);
+  return list.map((c) => ({
+    material: c.material || material, color: c.name,
+    grams: r2(totalGrams * (sum > 0 ? (Number(c.grams) || 0) / sum : 1 / list.length)),
+  }));
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 export const monthKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 export const dayKey = (d = new Date()) => `${monthKey(d)}-${pad(d.getDate())}`;
@@ -30,6 +42,7 @@ export function quoteRecord({ number, doc, quote, user, client = {}, category = 
     category: String(category || '').trim(),
     items: doc.items.map((l) => ({
       name: l.name, material: l.job.material, finish: l.job.finish, printer: l.job.printer || 'printer',
+      filaments: lineFilaments(l.job.colors, l.job.material, (l.job.grams || 0) * l.qty),
       quantity: l.qty, unit: r2(l.unit), pieces: r2(l.pieces), discount: l.discount || 0,
     })),
     prep: r2(doc.prep),
