@@ -36,7 +36,7 @@ test('desglose de costos de una pieza de 50 g / 2 h', () => {
   close(q.breakdown.machine, 2 * machineRatePerHour(cfg, cfg.printer, cfg.materials.PLA));
   close(q.breakdown.labor, (10 + 4) / 60 * 6);
   close(q.breakdown.risk, (q.breakdown.material + q.breakdown.machine) * 0.08);
-  close(q.breakdown.overhead, 2 * 40 / 120);
+  close(q.breakdown.overhead, 0); // los gastos fijos salen del fondo del negocio
   close(q.cost, q.breakdown.material + q.breakdown.machine + q.breakdown.overhead + q.breakdown.labor + q.breakdown.risk);
 });
 
