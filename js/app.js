@@ -63,6 +63,7 @@ function newItem(from) {
     id: nextId++, fileName: null, positions: null, sliced: null, analysis: null, notices: [],
     form: {
       material: from?.form.material || mats[0], quantity: 1, finish: 'none', perFile: 1,
+      infill: from?.form.infill ?? Math.round((state.cfg.estimation.infill ?? 0.15) * 100),
       colors: [{ name: '', grams: 0 }],
       printer: from?.form.printer || 'printer', complexity: 'auto', quality: 'standard',
       suppliesOther: 0, supplies: {}, manualOpen: false, grams: 0, h: 0, m: 0, s: 0, ph: 0, pm: 0, ps: 0,
@@ -84,6 +85,7 @@ function readForm() {
     quantity: Math.max(1, parseInt($('quantity').value, 10) || 1),
     finish: $('finish').value,
     perFile: Math.max(1, parseInt($('perFile').value, 10) || 1),
+    infill: Math.min(100, n('infill')),
     printer: $('printer').value || 'printer',
     complexity: $('complexity').value,
     quality: document.querySelector('input[name=quality]:checked')?.value || 'standard',
@@ -104,6 +106,7 @@ function loadForm(it) {
   $('quantity').value = f.quantity;
   $('finish').value = f.finish;
   $('perFile').value = f.perFile;
+  $('infill').value = f.infill ?? Math.round((state.cfg.estimation.infill ?? 0.15) * 100);
   $('printer').value = f.printer;
   if (!$('printer').value) $('printer').value = 'printer';
   $('complexity').value = f.complexity;
@@ -154,7 +157,7 @@ function jobFor(it) {
     grams = it.sliced.grams / f.perFile; hours = (it.sliced.hours - prepHours) / f.perFile; source = 'exact'; exact = true;
   } else if (it.analysis) {
     estimate = estimatePrint({ ...it.analysis, complexity: { level } }, {
-      material: cfg.materials[material], quality: cfg.qualities[f.quality], estimation: cfg.estimation,
+      material: cfg.materials[material], quality: cfg.qualities[f.quality], estimation: { ...cfg.estimation, infill: (f.infill ?? cfg.estimation.infill * 100) / 100 },
     });
     grams = estimate.grams; hours = estimate.hours; prepHours = estimate.prepHours; source = 'estimate';
   } else {
@@ -162,6 +165,7 @@ function jobFor(it) {
   }
   return {
     material, quality: f.quality, quantity: f.quantity, finish: f.finish, complexity: level, colors: f.colors,
+    infill: (f.infill ?? cfg.estimation.infill * 100) / 100,
     printer: f.printer, suppliesPerUnit: f.suppliesOther, supplies: f.supplies,
     grams, hours, prepHours, exact, source, estimate,
   };
@@ -172,6 +176,9 @@ function recompute() {
   const exactSource = !!it?.sliced && !manualOf(it);
   for (const el of document.querySelectorAll('input[name=quality]')) el.disabled = exactSource;
   $('quality').classList.toggle('disabled', exactSource);
+  // Con un archivo laminado el relleno ya está en el peso y el tiempo: se muestra el del archivo.
+  $('infill').disabled = exactSource;
+  $('infillHint').hidden = !exactSource;
 
   state.entries = state.items.map((item, i) => ({ item, i, job: jobFor(item) })).filter((e) => e.job);
   const activeJob = it ? jobFor(it) : null;
@@ -206,7 +213,7 @@ function renderModels() {
     const f = it.form;
     const line = q && k >= 0 ? itemLine(k) : null;
     const cols = (f.colors || []).map((c) => c.name).filter(Boolean).join(' + ');
-    const meta = `${f.quantity} × ${f.material}${cols ? ` ${cols}` : ''} · ${t(`finish_${f.finish}`)}${line ? ` · ${money(line.unit)} ${t('perUnit')}` : ''}`;
+    const meta = `${f.quantity} × ${f.material}${cols ? ` ${cols}` : ''} · ${t('infillShort', { p: f.infill ?? 15 })} · ${t(`finish_${f.finish}`)}${line ? ` · ${money(line.unit)} ${t('perUnit')}` : ''}`;
     const sub = line ? money(line.total) : t('noData');
     return `<li class="${i === state.active ? 'active' : ''}">
       <button type="button" class="model-sel" data-sel="${i}" aria-pressed="${i === state.active}">
@@ -467,6 +474,10 @@ async function handleFile(file, item = cur()) {
     if (item === cur()) saveForm();
     item.form.manualOpen = false;
     item.form.perFile = 1;
+    if (parsed.infill != null) {
+      item.form.infill = Math.round(parsed.infill * 100);
+      item.notices.push(['w_infillFromFile', { p: item.form.infill }]);
+    }
 
     // Datos del laminado: material y multicolor automáticos
     if (item.sliced) {
@@ -1412,6 +1423,7 @@ async function init() {
   fillMaterials();
   state.items = [newItem()];
   state.items[0].form.material = $('material').value;
+  loadForm(state.items[0]);
   setupDrop();
   setupAdmin();
   setupListEditors();

@@ -43,6 +43,7 @@ export function quoteRecord({ number, doc, quote, user, client = {}, category = 
     items: doc.items.map((l) => ({
       name: l.name, material: l.job.material, finish: l.job.finish, printer: l.job.printer || 'printer',
       filaments: lineFilaments(l.job.colors, l.job.material, (l.job.grams || 0) * l.qty),
+      infill: l.job.infill ?? null,
       quantity: l.qty, unit: r2(l.unit), pieces: r2(l.pieces), discount: l.discount || 0,
     })),
     prep: r2(doc.prep),

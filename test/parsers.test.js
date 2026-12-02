@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
-import { parseSTL, parseOBJ, parse3MF, parseGcode, scanToolChanges } from '../js/parsers.js';
+import { parseSTL, parseOBJ, parse3MF, parseGcode, scanToolChanges, infillFrom } from '../js/parsers.js';
 import { analyzeMesh } from '../js/geometry.js';
 import { box, binarySTL, asciiSTL } from './helpers.js';
 
@@ -99,6 +99,7 @@ test('G-code de Bambu Studio: tiempo y peso del encabezado', () => {
 ; HEADER_BLOCK_END
 ; filament_type = PLA;PETG
 ; filament_colour = #FFFFFF;#000000
+; sparse_infill_density = 20%
 G28
 ; filament used [g] = 30.01, 7.20
 `;
@@ -108,6 +109,7 @@ G28
   close(r.prepHours, (6 * 60 + 35) / 3600);   // total − tiempo del modelo
   assert.equal(r.filaments.length, 2);
   assert.equal(r.filaments[1].type, 'PETG');
+  close(r.infill, 0.2);
 });
 
 test('G-code sin resumen lanza error claro', () => {
@@ -200,4 +202,19 @@ test('.gcode.3mf: slice_info para tiempo/peso y G-code de la placa para cambios 
   assert.equal(r.sliced.changes, 3);
   assert.ok(r.sliced.purgeGrams > 1);
   close(r.sliced.prepHours, (12 * 60 + 34) / 3600);   // 1h25m4s − 1h12m30s
+});
+
+test('relleno: G-code (Bambu y Prusa) y project_settings del 3MF', () => {
+  close(infillFrom('; sparse_infill_density = 15%'), 0.15);
+  close(infillFrom('; fill_density = 35%'), 0.35);
+  assert.equal(infillFrom('G28'), null);
+  const { positions } = box(10, 10, 10);
+  const tri = [];
+  for (let i = 0; i < positions.length; i += 3) tri.push(`<vertex x="${positions[i]}" y="${positions[i + 1]}" z="${positions[i + 2]}"/>`);
+  const n = tri.length;
+  const model = `<model><resources><object id="1" type="model"><mesh><vertices>${tri.join('')}</vertices><triangles>${Array.from({ length: n / 3 }, (_, k) => `<triangle v1="${3 * k}" v2="${3 * k + 1}" v3="${3 * k + 2}"/>`).join('')}</triangles></mesh></object></resources><build><item objectid="1"/></build></model>`;
+  const zip = zipSync({ '3D/3dmodel.model': strToU8(model), 'Metadata/project_settings.config': strToU8('{"sparse_infill_density": "25%", "layer_height": "0.2"}') });
+  const r = parse3MF(zip.buffer);
+  assert.equal(r.sliced, null);
+  close(r.infill, 0.25);
 });
