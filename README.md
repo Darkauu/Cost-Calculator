@@ -76,15 +76,15 @@ Con sesión iniciada, arriba aparece **Cotizar | Pedidos**. Pedidos lista las co
 1. **Costos del pedido:** los que se guardaron al cotizar (filamento, luz, desgaste, mano de obra, riesgo, insumos, packaging, envío y comisión de pago). Margen = precio final pagado − todo eso.
 2. **Fondo del negocio (20 % del margen):** de ahí salen los pagos fijos de cada mes.
 3. **Recuperación de inversión (15 % de lo que queda):** solo si la PO usó una impresora o un filamento que financió un integrante y aún no está pagado; va a esa persona hasta llegar a lo invertido + 5 %. Si la PO usó varios activos financiados, el 15 % se reparte entre ellos. Ya pagado, el paso se omite.
-4. **Integrantes:** lo que queda, en partes iguales.
+4. **Integrantes:** lo que queda, en partes iguales entre las personas con rol **admin** en Firebase (`members`). Los vendedores no entran en el reparto.
 
-Los porcentajes, los integrantes y las inversiones (nombre, integrante, activo y monto) se editan en Administración → Reparto. Lo recuperado se calcula con todas las PO en orden de fecha. El cálculo está en `js/split.js`.
+Los porcentajes y las inversiones (nombre, integrante, activo y monto) se editan en Administración → Reparto. Para sumar un integrante, se le da rol admin en `members`. En config.json cada integrante se guarda con un código derivado de su correo, no con el correo. Lo recuperado se calcula con todas las PO en orden de fecha. El cálculo está en `js/split.js`.
 
 ## Administración
 
 Botón **Administración** → PIN (por defecto **`1234`**, cámbialo en *PIN y avanzado*). El panel está dividido en secciones con ícono: Impresoras, Costos de operación, Precios y metas, Complejidad y estimación, Filamentos, Insumos, Packaging, Envíos, Métodos de pago y PIN y avanzado.
 
-Ahí se editan las dos impresoras, la electricidad, el ITBMS, el packaging, los costos de envío, las comisiones de pago, la mano de obra, la meta mensual, los márgenes, los costos por kg de cada material y la calibración, y el reparto de los pedidos (porcentajes, integrantes e inversiones). Los cambios se guardan en ese navegador. **Para que todo el equipo use los mismos valores**, pulsa *Exportar config.json* y sube ese archivo a la raíz del repositorio. La app lo carga automáticamente.
+Ahí se editan las dos impresoras, la electricidad, el ITBMS, el packaging, los costos de envío, las comisiones de pago, la mano de obra, la meta mensual, los márgenes, los costos por kg de cada material y la calibración, y el reparto de los pedidos (porcentajes e inversiones). Los cambios se guardan en ese navegador. **Para que todo el equipo use los mismos valores**, pulsa *Exportar config.json* y sube ese archivo a la raíz del repositorio. La app lo carga automáticamente.
 
 Las listas de **filamentos, insumos, packaging, envíos y métodos de pago** se editan como tablas: *Agregar* crea una fila nueva y ✕ la quita.
 

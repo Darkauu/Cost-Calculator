@@ -172,12 +172,8 @@ export const DEFAULT_CONFIG = {
   fundPct: 0.2,              // fondo del negocio: paga los gastos fijos de cada mes
   recoveryPct: 0.15,         // de lo que queda, para quien financió un activo usado en la PO
   financingPremium: 0.05,    // se recupera lo invertido + este %
-  partners: {
-    p1: { name: 'Alejandro' },
-    p2: { name: 'Socio 2' },
-    p3: { name: 'Socio 3' },
-  },
-  // Activos financiados por un integrante. asset: 'printer:printer' | 'printer:printer2' |
+  // Los integrantes son los admins de Firebase (members con role "admin"); los vendedores no.
+  // Activos financiados por un integrante (partner = id del admin). asset: 'printer:printer' | 'printer:printer2' |
   // 'material:PLA' … Se llenará desde la sección de inventario más adelante.
   investments: {},
 
@@ -209,7 +205,7 @@ export function mergeConfig(base, override) {
 // Listas que el administrador edita completas: reemplazan a las de por defecto (así un
 // elemento borrado no reaparece). Acepta el formato anterior (número suelto) de shipping y
 // paymentFees.
-export const LIST_KEYS = ['materials', 'packaging', 'shipping', 'paymentFees', 'supplies', 'clientTypes', 'categories', 'partners', 'investments'];
+export const LIST_KEYS = ['materials', 'packaging', 'shipping', 'paymentFees', 'supplies', 'clientTypes', 'categories', 'investments'];
 function normalizeList(key, list) {
   const out = {};
   for (const [id, v] of Object.entries(list)) {

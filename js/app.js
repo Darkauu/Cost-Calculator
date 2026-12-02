@@ -694,6 +694,14 @@ function setupCloud() {
     show('userChip', !!user);
     show('historyBtn', !!member);
     show('viewNav', !!member);
+    state.admins = null;
+    if (member?.role === 'admin') {
+      cloud.listAdmins().then((a) => {
+        state.admins = a;
+        if (state.view === 'orders') renderOrders();
+        if (state.admin && $('adminDialog').open) renderAdmin();
+      }).catch((e) => console.warn(e));
+    }
     state.viewFromHash?.();
     $('saveBtn').classList.toggle('hidden', !member);
     $('userName').textContent = member ? member.name : (user?.email || '');
@@ -880,7 +888,8 @@ async function loadOrders() {
 function renderOrders() {
   const { rows, privs } = state.ord || { rows: [], privs: null };
   const admin = !!privs;
-  const res = allocate(rows, privs || {}, state.cfg);
+  const partners = Object.fromEntries((state.admins || []).map((a) => [a.id, { name: a.name }]));
+  const res = allocate(rows, privs || {}, { ...state.cfg, partners });
   // Meses con PO, del más reciente al más antiguo.
   const months = [...new Set(res.orders.map((o) => poMonth(o.po)).filter(Boolean))].sort().reverse();
   const sel = $('ordMonth');
@@ -976,7 +985,7 @@ const ADMIN_SECTIONS = [
   ['sec_split', [['fundPct', 'pct'], ['recoveryPct', 'pct'], ['financingPremium', 'pct']]],
 ];
 // Opciones de los selectores de las inversiones: integrantes y activos (impresoras y filamentos).
-const partnerOptions = () => Object.entries(state.cfg.partners || {}).map(([id, p]) => [id, p.name || id]);
+const partnerOptions = () => (state.admins || []).map((a) => [a.id, a.name]);
 const assetOptions = () => [
   ['printer:printer', state.cfg.printer?.name || 'Impresora 1'],
   ...(state.cfg.printer2 ? [['printer:printer2', state.cfg.printer2.name || 'Impresora 2']] : []),
@@ -992,7 +1001,6 @@ const ADMIN_LISTS = [
   { key: 'clientTypes', title: 'sec_clientTypes', fields: [], blank: {} },
   { key: 'categories', title: 'sec_categories', fields: [], blank: {} },
   { key: 'paymentFees', title: 'sec_payments', fields: [['pct', 'pct', 'col_pct']], blank: { pct: 0 } },
-  { key: 'partners', title: 'sec_partners', fields: [], blank: {} },
   { key: 'investments', title: 'sec_investments', help: 'investmentsHelp', fields: [['partner', 'select', 'col_partner', partnerOptions], ['asset', 'select', 'col_asset', assetOptions], ['amount', 'num', 'col_amount']], blank: { amount: 0 } },
 ];
 
@@ -1094,7 +1102,7 @@ const ADMIN_TABS = [
   { id: 'shipping', icon: 'shipping', title: 'tab_shipping', lists: ['shipping'] },
   { id: 'payments', icon: 'payments', title: 'tab_payments', lists: ['paymentFees'] },
   { id: 'clients', icon: 'clients', title: 'tab_clients', lists: ['clientTypes', 'categories'] },
-  { id: 'split', icon: 'split', title: 'tab_split', secs: ['sec_split'], lists: ['partners', 'investments'] },
+  { id: 'split', icon: 'split', title: 'tab_split', secs: ['sec_split'], lists: ['investments'] },
   { id: 'cloud', icon: 'cloud', title: 'tab_cloud', cloud: true },
   { id: 'security', icon: 'security', title: 'tab_security', extra: true },
 ];
@@ -1118,7 +1126,10 @@ function adminSection(sec, fields, cfg) {
   const info = (label, v) => `<p class="admin-info muted">${t(label)}: <b>${money(v)}${t('perHour')}</b></p>`;
   if (sec === 'sec_printer') html += info('machineRate', machineRatePerHour(cfg, cfg.printer, cfg.materials.PLA));
   if (sec === 'sec_printer2') html += info('machineRate', machineRatePerHour(cfg, cfg.printer2, cfg.materials.PLA));
-  if (sec === 'sec_split') html += `<p class="muted small">${t('splitHelp')}</p>`;
+  if (sec === 'sec_split') {
+    html += `<p class="muted small">${t('splitHelp')}</p>`;
+    html += `<p class="admin-info muted">${t('partnersFromAdmins')}: <b>${state.admins?.length ? state.admins.map((a) => esc(a.name)).join(', ') : esc(t('partnersNone'))}</b></p>`;
+  }
   if (sec === 'sec_pricing') html += info('goalPerHour', cfg.monthlyProfitGoal / Math.max(1, cfg.sellableHoursPerMonth));
   return html + '</div>';
 }

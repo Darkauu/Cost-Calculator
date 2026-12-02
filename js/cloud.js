@@ -111,6 +111,18 @@ export async function listPOs() {
   return { rows, privs: await privsFor(rows) };
 }
 
+// Integrantes del reparto: las personas con role "admin" en members (los vendedores no entran).
+// El id es un resumen del correo, para que config.json (público) no lleve correos.
+export async function listAdmins() {
+  const snap = await fb.getDocs(fb.query(fb.collection(db, 'members'), fb.where('role', '==', 'admin')));
+  return Promise.all(snap.docs.map(async (d) => ({ id: await partnerId(d.id), name: d.data().name || d.id.split('@')[0] })));
+}
+
+export async function partnerId(email) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(email).toLowerCase()));
+  return 'm' + [...new Uint8Array(buf)].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 // Costos guardados de cada registro (solo admin; las reglas no dejan leerlos a los vendedores).
 async function privsFor(rows) {
   let privs = null;
