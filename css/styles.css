@@ -606,3 +606,5 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
 @media (min-width: 992px) { .dash-tile:last-child:nth-child(odd) { grid-column: auto; } }
 .mcol:last-child .val { align-self: flex-end; }
 .mcol:first-child .val { align-self: flex-start; }
+#infill:disabled { background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
+#infillHint { display: block; margin-top: 4px; font-size: .78rem; line-height: 1.35; }
