@@ -87,12 +87,10 @@ Con sesión iniciada, arriba aparece **Cotizar | Pedidos**. Pedidos lista las co
 
 1. **Costos del pedido:** los que se guardaron al cotizar (filamento, luz, desgaste, mano de obra, riesgo, insumos, packaging, envío y comisión de pago). Margen = precio final pagado − todo eso.
 2. **Fondo del negocio (20 % del margen):** de ahí salen los pagos fijos de cada mes.
-3. **Recuperación de inversión (15 % de lo que queda):** solo si la PO usó una impresora o un filamento que financió un integrante y aún no está pagado; va a esa persona hasta llegar a lo invertido + 5 %. Ya pagado, el paso se omite.
-   - Un filamento financiado es un material y, si se indica, un color (por ejemplo PLA Blanco). Cuenta la parte de la PO hecha con él, por **gramos × costo por kg** del material: 20 g de TPU pesan el doble que 20 g de PLA. Si la PO usó 30 % (por valor) de tu filamento, recibes el 30 % del 15 %.
-   - Una impresora financiada cuenta como uso completo. Si los activos usados suman más del 100 %, se reparten el 15 % en proporción.
+3. **Recuperación de inversión (15 % de lo que queda):** solo si la PO usó un activo (impresora) que financió un integrante y aún no está pagado; va a esa persona hasta llegar a lo invertido + 5 %. Si la PO usó dos impresoras financiadas, el 15 % se reparte entre ellas. Ya pagado, el paso se omite. Solo se financian activos: los materiales y consumibles no.
 4. **Integrantes:** lo que queda, en partes iguales entre las personas con rol **admin** en Firebase (`members`). Los vendedores no entran en el reparto.
 
-Los porcentajes y las inversiones (nombre, integrante, activo y monto) se editan en Administración → Reparto. Para sumar un integrante, se le da rol admin en `members`. En config.json cada integrante se guarda con un código derivado de su correo, no con el correo. Lo recuperado se calcula con todas las PO en orden de fecha. El cálculo está en `js/split.js`.
+Los porcentajes y las inversiones (nombre, integrante, impresora y monto) se editan en Administración → Reparto. Para sumar un integrante, se le da rol admin en `members`. En config.json cada integrante se guarda con un código derivado de su correo, no con el correo. Lo recuperado se calcula con todas las PO en orden de fecha. El cálculo está en `js/split.js`.
 
 ## Administración
 
