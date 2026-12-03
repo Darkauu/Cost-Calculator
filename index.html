@@ -34,6 +34,7 @@
     <nav class="views hidden" id="viewNav" aria-label="Secciones">
       <a href="#" data-view="quote" data-i18n="nav_quote">Cotizar</a>
       <a href="#pedidos" data-view="orders" data-i18n="nav_orders">Pedidos</a>
+      <a href="#dashboard" data-view="dash" data-i18n="nav_dash">Dashboard</a>
     </nav>
     <div class="topbar-actions">
       <div class="seg" role="group" aria-label="Idioma / Language">
@@ -246,6 +247,32 @@
       <div id="ordInv"></div>
     </div>
   </main>
+  <!-- Dashboard de ingresos (js/dashboard.js): una sección a la vez. -->
+  <main class="dash hidden" id="dashView">
+    <div class="orders-head">
+      <div>
+        <h2 data-i18n="dashTitle">Dashboard</h2>
+        <p class="muted small" data-i18n="dashLead"></p>
+      </div>
+      <div class="history-filters">
+        <select id="dashPeriod" aria-label="Periodo">
+          <option value="month" data-i18n="per_month"></option>
+          <option value="3m" data-i18n="per_3m"></option>
+          <option value="12m" data-i18n="per_12m" selected></option>
+          <option value="year" data-i18n="per_year"></option>
+          <option value="all" data-i18n="per_all"></option>
+        </select>
+        <button type="button" class="btn small" id="dashRefresh" data-i18n="refresh">Actualizar</button>
+      </div>
+    </div>
+    <div class="dash-tabs" id="dashTabs" role="tablist">
+      <button type="button" role="tab" data-dtab="summary" data-i18n="dtab_summary">Resumen</button>
+      <button type="button" role="tab" data-dtab="type" data-i18n="dtab_type">Tipo de cliente</button>
+      <button type="button" role="tab" data-dtab="category" data-i18n="dtab_category">Categoría</button>
+    </div>
+    <section id="dashBody" class="dash-body"></section>
+  </main>
+  <div class="dash-tip" id="dashTip" role="tooltip" hidden></div>
   <button type="button" class="price-bar" id="priceBar" hidden></button>
 
   <div id="printSheet" class="print-sheet"></div>

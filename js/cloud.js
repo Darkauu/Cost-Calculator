@@ -123,6 +123,14 @@ export async function partnerId(email) {
   return 'm' + [...new Uint8Array(buf)].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Todas las cotizaciones, para el dashboard de ingresos. Los costos (solo admin) se leen
+// únicamente de las PO, que son las que cuentan para la ganancia.
+export async function listAllQuotes() {
+  const snap = await fb.getDocs(fb.collection(db, 'quotes'));
+  const rows = snap.docs.map((d) => d.data());
+  return { rows, privs: await privsFor(rows.filter((r) => r.status === 'po')) };
+}
+
 // Costos guardados de cada registro (solo admin; las reglas no dejan leerlos a los vendedores).
 async function privsFor(rows) {
   let privs = null;
