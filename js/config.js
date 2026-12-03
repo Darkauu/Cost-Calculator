@@ -172,10 +172,6 @@ export const DEFAULT_CONFIG = {
   fundPct: 0.2,              // fondo del negocio: paga los gastos fijos de cada mes
   recoveryPct: 0.15,         // de lo que queda, para quien financió un activo usado en la PO
   financingPremium: 0.05,    // se recupera lo invertido + este %
-  // Cómo cuenta un filamento financiado en una PO: 'cost' (gramos × costo por kg, pedido por
-  // Alejandro), 'grams' (solo gramos)
-  // o 'any' (el % completo con solo usarlo).
-  recoveryMode: 'cost',
   // Colores de filamento: cada modelo elige uno o varios (multicolor) con sus gramos.
   colors: {
     blanco: { name: 'Blanco', hex: '#f4f4f2' },
@@ -187,7 +183,8 @@ export const DEFAULT_CONFIG = {
   },
 
   // Los integrantes son los admins de Firebase (members con role "admin"); los vendedores no.
-  // Activos financiados por un integrante (partner = id del admin). asset: 'printer:printer' | 'printer:printer2' |
+  // Activos (impresoras) financiados por un integrante (partner = id del admin). Solo se
+  // financian activos, no materiales ni consumibles. asset: 'printer:printer' | 'printer:printer2' |
   // 'material:PLA' … Se llenará desde la sección de inventario más adelante.
   investments: {},
 
@@ -243,6 +240,9 @@ export async function loadConfig() {
     if (local) cfg = mergeConfig(cfg, JSON.parse(local));
   } catch { /* almacenamiento no disponible */ }
   cfg.fixedCostsMonthly = 0; // ya no se cobra en la cotización (sale del fondo del negocio)
+  // Solo se financian activos: se descartan inversiones de material guardadas antes.
+  cfg.investments = Object.fromEntries(Object.entries(cfg.investments || {}).filter(([, v]) => String(v?.asset || '').startsWith('printer:')));
+  delete cfg.recoveryMode;
   return cfg;
 }
 

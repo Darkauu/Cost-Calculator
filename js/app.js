@@ -975,7 +975,7 @@ function renderOrders() {
     if (admin) {
       const none = !o.hasCosts;
       const rec = o.recovery.length
-        ? o.recovery.map((r) => `<span class="rec">${money(r.amount)} <span class="muted small">${esc(name(r.partner))}${r.weight < 0.999 ? ` · ${pct(r.weight)}` : ''}</span></span>`).join('')
+        ? o.recovery.map((r) => `<span class="rec">${money(r.amount)} <span class="muted small">${esc(name(r.partner))}</span></span>`).join('')
         : '—';
       cells = none
         ? `<td class="muted small" colspan="${4 + res.partners.length}">${t('ord_noCosts')}</td>`
@@ -996,7 +996,7 @@ function renderOrders() {
     const done = i.recovered >= i.target - 0.004;
     const w = i.target > 0 ? Math.min(100, (i.recovered / i.target) * 100) : 100;
     return `<div class="inv-row ${done ? 'done' : ''}">
-      <div><b>${esc(i.name)}</b> <span class="muted small">· ${esc(name(i.partner))} · ${esc(assetLabel(i.asset))}${i.color ? ` ${esc(i.color)}` : ''}</span></div>
+      <div><b>${esc(i.name)}</b> <span class="muted small">· ${esc(name(i.partner))} · ${esc(assetLabel(i.asset))}</span></div>
       <div class="amt">${money(i.recovered)} / ${money(i.target)}</div>
       <div class="inv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(w)}"><span style="width:${w}%"></span></div>
       <div class="muted small">${done ? t('inv_done') : t('inv_left', { v: money(i.target - i.recovered) })}</div>
@@ -1139,15 +1139,13 @@ const ADMIN_SECTIONS = [
   ['sec_pricing', [['monthlyProfitGoal'], ['sellableHoursPerMonth'], ['minOrderPrice'], ['minMargin', 'pct'], ['premiumMultiplier'], ['urgencyMultiplier'], ['roundingStep'], ['marketMaxPerGram']]],
   ['sec_complexity', [['marginByComplexity', 'pctlist'], ['failureRiskByComplexity', 'pctlist'], ['postMinutesByComplexity', 'list']]],
   ['sec_estimation', [['estimation.infill', 'pct'], ['estimation.massCalibration'], ['estimation.timeCalibration']]],
-  ['sec_split', [['fundPct', 'pct'], ['recoveryPct', 'pct'], ['financingPremium', 'pct'], ['recoveryMode', 'mode']]],
+  ['sec_split', [['fundPct', 'pct'], ['recoveryPct', 'pct'], ['financingPremium', 'pct']]],
 ];
 // Opciones de los selectores de las inversiones: integrantes y activos (impresoras y filamentos).
-const colorOptions = () => [['', t('anyColor')], ...Object.values(state.cfg.colors || {}).map((c) => [c.name, c.name])];
 const partnerOptions = () => (state.admins || []).map((a) => [a.id, a.name]);
 const assetOptions = () => [
   ['printer:printer', state.cfg.printer?.name || 'Impresora 1'],
   ...(state.cfg.printer2 ? [['printer:printer2', state.cfg.printer2.name || 'Impresora 2']] : []),
-  ...Object.keys(state.cfg.materials || {}).map((m) => [`material:${m}`, `${t('filament')} ${m}`]),
 ];
 // Listas que el administrador puede ampliar o recortar: filamentos, insumos, packaging,
 // envíos y métodos de pago. Cada fila es un elemento; "Agregar" crea una fila vacía.
@@ -1160,7 +1158,7 @@ const ADMIN_LISTS = [
   { key: 'clientTypes', title: 'sec_clientTypes', fields: [], blank: {} },
   { key: 'categories', title: 'sec_categories', fields: [], blank: {} },
   { key: 'paymentFees', title: 'sec_payments', fields: [['pct', 'pct', 'col_pct']], blank: { pct: 0 } },
-  { key: 'investments', title: 'sec_investments', help: 'investmentsHelp', fields: [['partner', 'select', 'col_partner', partnerOptions], ['asset', 'select', 'col_asset', assetOptions], ['color', 'select', 'col_color', colorOptions], ['amount', 'num', 'col_amount']], blank: { amount: 0 } },
+  { key: 'investments', title: 'sec_investments', help: 'investmentsHelp', fields: [['partner', 'select', 'col_partner', partnerOptions], ['asset', 'select', 'col_asset', assetOptions], ['amount', 'num', 'col_amount']], blank: { amount: 0 } },
 ];
 
 function listRow(spec, id, v) {
@@ -1269,15 +1267,12 @@ const ADMIN_TABS = [
 
 function adminSection(sec, fields, cfg) {
   let html = `<div class="admin-sec"><h3>${t(sec)}</h3>`;
-  const simple = fields.filter(([, type]) => !type || type === 'text' || type === 'pct' || type === 'mode');
+  const simple = fields.filter(([, type]) => !type || type === 'text' || type === 'pct');
   const lists = fields.filter(([, type]) => type === 'list' || type === 'pctlist');
   if (simple.length) {
     html += '<div class="admin-grid">' + simple.map(([path, type]) => {
       const v = getPath(cfg, path);
       const shown = type === 'pct' ? +(v * 100).toFixed(2) : v;
-      if (type === 'mode') {
-        return `<label class="full"><span>${t('f_' + path)}</span><select data-path="${path}" data-type="text">${['cost', 'grams', 'any'].map((m) => `<option value="${m}"${m === (v || 'cost') ? ' selected' : ''}>${esc(t('mode_' + m))}</option>`).join('')}</select></label>`;
-      }
       return `<label><span>${t('f_' + path.replaceAll('.', '_'))}</span><input data-path="${path}" data-type="${type || 'num'}" type="${type === 'text' ? 'text' : 'number'}" step="any" value="${esc(shown)}"></label>`;
     }).join('') + '</div>';
   }
