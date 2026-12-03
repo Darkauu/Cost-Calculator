@@ -234,6 +234,16 @@ export function gcodePrepHours(text) {
   return a != null && b != null && b > a ? (b - a) / 3600 : 0;
 }
 
+// Relleno (sparse infill) que usó el slicer: "; sparse_infill_density = 15%" (Bambu/Orca),
+// "; fill_density = 15%" (Prusa) o "sparse_infill_density": "15%" en project_settings.config.
+// Devuelve la fracción (0.15) o null.
+export function infillFrom(text) {
+  const m = /(?:sparse_infill_density|fill_density)"?\s*[:=]\s*"?\[?"?\s*([\d.]+)\s*%/i.exec(String(text || ''));
+  if (!m) return null;
+  const v = parseFloat(m[1]) / 100;
+  return Number.isFinite(v) && v >= 0 && v <= 1 ? v : null;
+}
+
 export function parseGcode(text) {
   // Solo se leen encabezado y final, donde los slicers escriben el resumen.
   const head = text.slice(0, 200000);
@@ -274,7 +284,7 @@ export function parseGcode(text) {
 
   if (seconds == null || grams == null) throw new Error('No se encontró tiempo/peso en el G-code. Exporta desde Bambu Studio.');
   const { changes, purgeGrams } = scanToolChanges(text);
-  return { grams, hours: seconds / 3600, prepHours: gcodePrepHours(text), filaments, plates: 1, changes, purgeGrams };
+  return { grams, hours: seconds / 3600, prepHours: gcodePrepHours(text), filaments, plates: 1, changes, purgeGrams, infill: infillFrom(both) };
 }
 
 // ---------- 3MF ----------
@@ -393,7 +403,12 @@ export function parse3MF(buffer) {
 
   const positions = out.length ? new Float32Array(out) : null;
   if (!positions && !sliced) throw new Error('El 3MF no contiene geometría ni datos de laminado');
-  return { positions, sliced };
+  // Relleno del proyecto (también en un 3MF sin laminar, para estimar con el mismo %).
+  let infill = infillFrom(read('Metadata/project_settings.config'));
+  if (infill == null && gkeys.length) infill = infillFrom(strFromU8(files[gkeys[0]]).slice(0, 200000));
+  if (infill == null) infill = sliced?.infill ?? null;
+  if (sliced) sliced = { ...sliced, infill };
+  return { positions, sliced, infill };
 }
 
 // ---------- entrada única ----------

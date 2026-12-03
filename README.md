@@ -69,6 +69,10 @@ Ejemplos con la configuración inicial (PLA, P2S, datos exactos):
 
 Con Firebase configurado, arriba a la derecha aparece **Iniciar sesión** (cuenta de Google). La cotización solo se guarda al pulsar **Guardar en historial** (copiar o imprimir no guardan, para poder hacer vistas previas), con su número, el cliente (nombre, contacto y tipo: Individual, Empresa…), la categoría de lo impreso (Electrónica, Marketing, Geek…) y el vendedor. El tipo y la categoría se eligen de una lista (Administración → Clientes) o se escriben nuevos; servirán para separar los ingresos en el panel de ventas. En **Historial** se filtra por mes, estado o cliente, y cada cotización se marca como **PO** (precio final pagado y fecha) o **Perdida**. Un admin puede borrar cotizaciones (🗑, con confirmación). El resumen muestra cotizaciones, PO, conversión, ventas y, para el admin, la ganancia real contra la meta mensual. Configuración paso a paso: [docs/FIREBASE.md](docs/FIREBASE.md).
 
+## Relleno
+
+Cada modelo tiene su **Relleno (%)** (15 % por defecto, configurable en Administración → Complejidad y estimación). En un STL u OBJ cambia el peso y el tiempo estimados. Con un archivo laminado se toma el relleno del archivo y el campo queda bloqueado, porque ya está incluido en el peso y el tiempo exactos; un 3MF sin laminar también trae su relleno del proyecto. Cada cotización guarda el relleno de cada modelo.
+
 ## Colores de filamento
 
 Cada modelo lleva su color (lista en Administración → Filamentos → Colores). Para multicolor se agregan varios colores con los gramos de cada uno; solo cuenta la proporción. Con un archivo laminado de Bambu Studio los colores y gramos se llenan solos, con el color de la lista más parecido al del archivo. Cada cotización guarda material, color y gramos de cada modelo, y Historial y Pedidos se filtran por color.

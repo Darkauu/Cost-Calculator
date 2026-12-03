@@ -544,3 +544,5 @@ textarea { min-height: 180px; font-family: ui-monospace, Menlo, Consolas, monosp
 .colors-box #colorAdd { margin-top: 8px; }
 .tag .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; border: 1px solid var(--border); vertical-align: 0; }
 .admin-list input[type=color] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+#infill:disabled { background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
+#infillHint { display: block; margin-top: 4px; font-size: .78rem; line-height: 1.35; }

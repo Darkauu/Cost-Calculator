@@ -76,3 +76,15 @@ test('cabe en la cama permitiendo rotar la pieza', () => {
   assert.equal(fitsBed([300, 10, 10], [256, 256, 256]), false);
   assert.equal(fitsBed([250, 200, 100], [256, 256, 256]), true);
 });
+
+test('el relleno de cada modelo cambia el peso y el tiempo estimados', () => {
+  const a = analyzeMesh(box(20, 20, 20).positions);
+  const at = (infill) => estimatePrint(a, {
+    material: DEFAULT_CONFIG.materials.PLA, quality: DEFAULT_CONFIG.qualities.standard,
+    estimation: { ...DEFAULT_CONFIG.estimation, infill },
+  });
+  const lo = at(0.15), hi = at(0.5);
+  // (8000 − 2160) × (0.50 − 0.15) = 2044 mm³ más × 1.24 g/cm³ ≈ 2.53 g
+  close(hi.grams - lo.grams, 2.535, 0.01);
+  assert.ok(hi.hours > lo.hours);
+});
