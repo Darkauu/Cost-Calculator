@@ -73,6 +73,10 @@ Con Firebase configurado, arriba a la derecha aparece **Iniciar sesión** (cuent
 
 Cada modelo lleva su color (lista en Administración → Filamentos → Colores). Para multicolor se agregan varios colores con los gramos de cada uno; solo cuenta la proporción. Con un archivo laminado de Bambu Studio los colores y gramos se llenan solos, con el color de la lista más parecido al del archivo. Cada cotización guarda material, color y gramos de cada modelo, y Historial y Pedidos se filtran por color.
 
+## Dashboard de ingresos
+
+Con sesión iniciada, **Dashboard** muestra los ingresos de las PO (precio final, sin ITBMS) por la fecha de la PO, con un periodo a elegir (este mes, 3 o 12 meses, este año o todo). Tiene tres secciones, una a la vez: **Resumen** (ingresos, pedidos, ticket promedio, conversión y, para el admin, ganancia y margen, más los ingresos por mes), **Tipo de cliente** y **Categoría** (de mayor a menor ingreso, con pedidos y ticket promedio). Colores sólidos y diseño que se adapta del celular al escritorio. El cálculo está en `js/dashboard.js`.
+
 ## Pedidos y reparto del margen
 
 Con sesión iniciada, arriba aparece **Cotizar | Pedidos**. Pedidos lista las cotizaciones marcadas como PO (filtro por mes o todos) y, para el admin, cómo se reparte el margen de cada una, en este orden:
@@ -151,6 +155,7 @@ css/styles.css    estilos (tema claro/oscuro automático)
 js/config.js      valores por defecto y carga de configuración
 js/pricing.js     motor de precios (funciones puras)
 js/split.js       reparto del margen de cada PO (funciones puras)
+js/dashboard.js   datos del dashboard de ingresos (funciones puras)
 js/records.js     registros del historial y resumen del mes
 js/cloud.js       Firebase: sesión, historial y PO
 js/geometry.js    análisis de malla, complejidad y estimación de peso/tiempo

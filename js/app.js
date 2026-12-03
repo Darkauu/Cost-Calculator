@@ -6,6 +6,7 @@ import { parseFile } from './parsers.js';
 import * as cloud from './cloud.js';
 import { quoteRecord, summarize, monthKey } from './records.js';
 import { allocate, totals } from './split.js';
+import { dashboardData } from './dashboard.js';
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -892,16 +893,21 @@ const assetLabel = (asset) => {
   return asset || '—';
 };
 
+// Vistas: cotizar (siempre), pedidos y dashboard (con sesión).
+const VIEW_HASH = { orders: '#pedidos', dash: '#dashboard' };
 function setView(view) {
-  const orders = view === 'orders' && !!state.member;
-  state.view = orders ? 'orders' : 'quote';
-  document.querySelector('main.layout').classList.toggle('hidden', orders);
-  $('priceBar').classList.toggle('hidden', orders);
-  $('ordersView').classList.toggle('hidden', !orders);
+  const v = state.member && VIEW_HASH[view] ? view : 'quote';
+  state.view = v;
+  document.querySelector('main.layout').classList.toggle('hidden', v !== 'quote');
+  $('priceBar').classList.toggle('hidden', v !== 'quote');
+  $('ordersView').classList.toggle('hidden', v !== 'orders');
+  $('dashView').classList.toggle('hidden', v !== 'dash');
+  $('dashTip').hidden = true;
   for (const a of document.querySelectorAll('#viewNav [data-view]')) {
     if (a.dataset.view === state.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
-  if (orders) loadOrders();
+  if (v === 'orders') loadOrders();
+  if (v === 'dash') loadDash();
 }
 
 async function loadOrders() {
@@ -988,13 +994,13 @@ function renderOrders() {
 }
 
 function setupOrders() {
-  const fromHash = () => setView(location.hash === '#pedidos' ? 'orders' : 'quote');
+  const fromHash = () => setView(Object.keys(VIEW_HASH).find((k) => VIEW_HASH[k] === location.hash) || 'quote');
   window.addEventListener('hashchange', fromHash);
   $('viewNav').addEventListener('click', (e) => {
     const a = e.target.closest('[data-view]');
     if (!a) return;
     e.preventDefault();
-    if (a.dataset.view === 'orders') location.hash = 'pedidos';
+    if (VIEW_HASH[a.dataset.view]) location.hash = VIEW_HASH[a.dataset.view];
     else history.pushState(null, '', location.pathname + location.search);
     fromHash();
   });
@@ -1003,6 +1009,116 @@ function setupOrders() {
   $('ordSearch').addEventListener('input', renderOrders);
   $('ordRefresh').addEventListener('click', loadOrders);
   state.viewFromHash = fromHash;
+}
+
+// ---------- Dashboard de ingresos ----------
+// Una sección a la vez (Resumen, Tipo de cliente, Categoría) para no saturar la pantalla.
+const DASH_TABS = ['summary', 'type', 'category'];
+const moneyShort = (v) => new Intl.NumberFormat(locale(), { style: 'currency', currency: state.cfg.currency, maximumFractionDigits: 0 }).format(v);
+const nOrders = (n) => t(n === 1 ? 'dash_1Order' : 'dash_nOrders', { n });
+const monthLabel = (m) => {
+  const [y, mo] = m.split('-').map(Number);
+  return new Intl.DateTimeFormat(locale(), { month: 'short' }).format(new Date(y, mo - 1, 1)).replace('.', '');
+};
+
+async function loadDash() {
+  $('dashBody').innerHTML = `<p class="muted">${t('loading')}</p>`;
+  try { state.dash = await cloud.listAllQuotes(); } catch (e) {
+    cloudFail(e); state.dash = { rows: [], privs: null };
+  }
+  renderDash();
+}
+
+function renderDash() {
+  const { rows, privs } = state.dash || { rows: [], privs: null };
+  const tab = DASH_TABS.includes(state.dashTab) ? state.dashTab : 'summary';
+  for (const b of document.querySelectorAll('#dashTabs [data-dtab]')) {
+    const on = b.dataset.dtab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on);
+  }
+  const d = dashboardData(rows, privs, { period: $('dashPeriod').value || '12m', empty: t('dashNoData') });
+  const tile = (label, value, sub = '') => `<div class="dash-tile"><span class="lbl">${label}</span><b>${value}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</div>`;
+  let html = '';
+  if (tab === 'summary') {
+    html += `<div class="dash-tiles">
+      ${tile(t('dash_revenue'), money(d.revenue), t('dash_revenueSub'))}
+      ${tile(t('dash_orders'), d.count, t('dash_quotes', { n: d.quotes }))}
+      ${tile(t('dash_ticket'), money(d.avgTicket))}
+      ${tile(t('dash_conversion'), d.conversion != null ? pct(d.conversion) : '—', t('dash_conversionSub'))}
+      ${d.profit != null ? tile(t('dash_profit'), money(d.profit), d.margin != null ? t('dash_marginSub', { pct: pct(d.margin) }) : '') : ''}
+    </div>`;
+    html += `<div class="card dash-card"><h3>${t('dash_byMonth')}</h3>${monthChart(d.byMonth)}</div>`;
+  } else {
+    const groups = tab === 'type' ? d.byType : d.byCategory;
+    html += `<div class="card dash-card"><h3>${t(tab === 'type' ? 'dash_byType' : 'dash_byCategory')}</h3>
+      <p class="muted small">${t('dash_groupLead')}</p>${groupBars(groups)}</div>`;
+  }
+  $('dashBody').innerHTML = d.count || tab === 'summary' ? html : `<div class="card dash-card"><p class="muted">${t('dash_empty')}</p></div>`;
+}
+
+// Columnas por mes: una sola serie, color sólido. Solo se rotulan el mes más alto y el actual.
+function monthChart(byMonth) {
+  if (!byMonth.length || !byMonth.some((m) => m.revenue > 0)) return `<p class="muted small">${t('dash_empty')}</p>`;
+  const max = Math.max(...byMonth.map((m) => m.revenue));
+  const top = byMonth.findIndex((m) => m.revenue === max);
+  const last = byMonth.length - 1;
+  const cols = byMonth.map((m, i) => {
+    const h = max > 0 ? Math.max(m.revenue > 0 ? 2 : 0, (m.revenue / max) * 100) : 0;
+    const tip = `${monthLabel(m.month)} ${m.month.slice(0, 4)} · ${money(m.revenue)} · ${nOrders(m.count)}`;
+    const label = (i === top || i === last) && m.revenue > 0 ? `<span class="val">${moneyShort(m.revenue)}</span>` : '';
+    return `<div class="mcol${i === last ? ' cur' : ''}" data-tip="${esc(tip)}" tabindex="0" aria-label="${esc(tip)}">
+      <div class="bar-wrap">${label}<span class="bar" style="height:${h}%"></span></div>
+      <span class="x">${esc(monthLabel(m.month))}</span></div>`;
+  }).join('');
+  return `<div class="month-chart${byMonth.length > 6 ? ' dense' : ''}" role="img" aria-label="${esc(t('dash_byMonth'))}">${cols}</div>
+    <table class="sr-only"><tbody>${byMonth.map((m) => `<tr><th>${m.month}</th><td>${money(m.revenue)}</td><td>${m.count}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// Barras horizontales: largo = ingresos; debajo, pedidos y ticket promedio.
+function groupBars(groups) {
+  const max = Math.max(0, ...groups.map((g) => g.revenue));
+  return `<ul class="hbars">${groups.map((g) => {
+    const tip = `${g.key} · ${money(g.revenue)} · ${nOrders(g.count)} · ${t('dash_ticket')} ${money(g.avg)}`;
+    return `<li data-tip="${esc(tip)}" tabindex="0">
+      <div class="hb-head"><span class="name">${esc(g.key)}</span><span class="amt">${money(g.revenue)} <span class="muted">${pct(g.share)}</span></span></div>
+      <div class="hb-track"><span class="hb-bar" style="width:${max > 0 ? Math.max(1, (g.revenue / max) * 100) : 0}%"></span></div>
+      <span class="muted small">${nOrders(g.count)} · ${t('dash_ticket')} ${money(g.avg)}</span></li>`;
+  }).join('')}</ul>`;
+}
+
+function setupDash() {
+  $('dashTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dtab]');
+    if (!b) return;
+    state.dashTab = b.dataset.dtab;
+    try { localStorage.setItem('cc3d.dashTab', state.dashTab); } catch { /* nada */ }
+    renderDash();
+  });
+  try { state.dashTab = localStorage.getItem('cc3d.dashTab') || 'summary'; } catch { /* nada */ }
+  $('dashPeriod').addEventListener('change', renderDash);
+  $('dashRefresh').addEventListener('click', loadDash);
+  // Detalle al pasar el mouse o tocar una barra.
+  const tip = $('dashTip');
+  const show = (el, x, y) => {
+    tip.textContent = el.dataset.tip;
+    tip.hidden = false;
+    const w = tip.offsetWidth;
+    tip.style.left = `${Math.min(window.innerWidth - w - 8, Math.max(8, x - w / 2))}px`;
+    tip.style.top = `${Math.max(8, y - tip.offsetHeight - 12)}px`;
+  };
+  $('dashBody').addEventListener('pointermove', (e) => {
+    const el = e.target.closest('[data-tip]');
+    if (el) show(el, e.clientX, e.clientY); else tip.hidden = true;
+  });
+  $('dashBody').addEventListener('pointerleave', () => { tip.hidden = true; });
+  $('dashBody').addEventListener('focusin', (e) => {
+    const el = e.target.closest('[data-tip]');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    show(el, r.left + r.width / 2, r.top);
+  });
+  $('dashBody').addEventListener('focusout', () => { tip.hidden = true; });
 }
 
 const ADMIN_SECTIONS = [
@@ -1404,6 +1520,7 @@ function refreshLanguage() {
   for (const b of document.querySelectorAll('[data-lang]')) b.classList.toggle('active', b.dataset.lang === getLang());
   if (state.admin && $('adminDialog').open) renderAdmin();
   if (state.view === 'orders') renderOrders();
+  if (state.view === 'dash') renderDash();
   recompute();
 }
 
@@ -1516,6 +1633,7 @@ async function init() {
   });
   setupHistory();
   setupOrders();
+  setupDash();
   setupCloud();
   // El título de la pestaña es el nombre sugerido del PDF; se restaura al terminar.
   const appTitle = document.title;
